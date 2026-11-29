@@ -1,0 +1,361 @@
+# Architecture
+
+Database Backup, Restore & SQL Script Testing Tool: a Windows Forms desktop application
+(C#, .NET Framework 4.8).
+
+This document covers the architecture, solution structure, NuGet packages, data design,
+UI design and workflow for **all ten phases**. Each phase then implements its part.
+
+---
+
+## 1. Requirements analysis (summary)
+
+| Area | Key requirements | Main technical risks / decisions |
+|---|---|---|
+| SQL Server connections | Test without saving; save profiles; SQL and Windows auth; encryption options; never store passwords in plain text | Passwords protected with **Windows DPAPI (CurrentUser)**; Microsoft.Data.SqlClient for `Encrypt=Strict` and TrustServerCertificate support |
+| GitHub integration | Private repositories, branches, a script folder, the commit SHA, refresh | **GitHub REST API over HttpClient** behind an `IGitProvider` interface. LibGit2Sharp is not needed because no clone is required, and it would add native binaries |
+| Local script folder | `DatabaseScripts\Repo\Branch\…`; preserve the folder structure; detect local changes; never overwrite without confirmation | Path-traversal protection (`PathHelper.CombineWithinRoot`); local edits detected by comparing **git blob SHA-1** of the local file with the repository tree |
+| Execution engine | GO batches; deterministic and configurable order; Stop on First Failure or Continue on Failure; cancel; live progress; no duplicate runs | Batches split with **Microsoft.SqlServer.TransactSql.ScriptDom**, not a regex, so a `GO` inside comments or strings is ignored; async ADO.NET with `CancellationToken` → `SqlCommand.Cancel` |
+| Backup / restore | Full, Differential and Log backups; destination as seen by the SQL Server **service**; verify; restore to a test database; production protection | All paths are validated **on the server** (`xp_fileexist` / `sys.dm_os_file_exists`). `RESTORE HEADERONLY/FILELISTONLY/VERIFYONLY`. Progress from `percent_complete` / `STATS` |
+| Testing module | Object checks, procedure tests, expected vs actual results, blocked on production | Test types are declared in metadata; destructive statements are detected with ScriptDom |
+| Reporting | Session and script-level results; PDF, Excel, CSV and TXT; history and search | Stored in the application database through stored procedures. Exports use PDFsharp-MigraDoc, ClosedXML and CsvHelper |
+| Security | No secrets in logs; audit trail; roles; SQL-injection safety; production guard | Masking logger, append-only audit table, stored procedures only, Windows-identity roles |
+
+Non-functional: responsive UI (everything async), resilient to an unavailable application
+database, works at 100%–200% display scaling, structured logs, unit-testable business logic.
+
+---
+
+## 2. Architecture overview
+
+Layered architecture with strict, one-way dependencies:
+
+```mermaid
+flowchart TB
+    UI["DatabaseBackupRestoreTool.UI<br/>(WinExe)<br/>Forms · Controls · Navigation · Theme<br/>Composition root (DI)"]
+    BUS["DatabaseBackupRestoreTool.Business<br/>Services · Interfaces · Validators · Models"]
+    DATA["DatabaseBackupRestoreTool.Data<br/>Repositories · SqlServer · GitHub · BackupRestore"]
+    COM["DatabaseBackupRestoreTool.Common<br/>Helpers · Constants · Logging · Security · Configuration · Models"]
+    APPDB[("Application database<br/>(SQL Server)")]
+    TGT[("Target databases<br/>(SQL Server)")]
+    GH(["GitHub REST API"])
+
+    UI --> BUS
+    UI --> COM
+    BUS --> DATA
+    BUS --> COM
+    DATA --> COM
+    DATA -->|stored procedures| APPDB
+    DATA -->|scripts, backup, restore| TGT
+    DATA -->|HTTPS| GH
+```
+
+| Layer | Responsibility | Must not |
+|---|---|---|
+| **UI** | Windows Forms screens, custom controls, navigation, theming, dialogs. Wires the application together (composition root). | Contain business rules or SQL |
+| **Business** | Workflow rules, orchestration (for example "back up, then execute"), validation, production-protection policy, session state | Reference Windows Forms or build SQL text |
+| **Data** | ADO.NET (stored procedures for the application database), target-database operations, GitHub HTTP calls, backup/restore T-SQL | Make user-facing decisions |
+| **Common** | Cross-cutting: logging with secret masking, DPAPI protector, configuration, path safety, shared enums and models | Depend on any other project |
+
+### Cross-cutting design
+
+| Concern | Implementation |
+|---|---|
+| Dependency injection | `Microsoft.Extensions.DependencyInjection` (supports .NET Framework 4.6.2+). Each layer exposes `AddXxxServices()`; `UI/Infrastructure/CompositionRoot.cs` is the only place types are wired. `ValidateOnBuild` catches missing registrations at start-up |
+| Configuration | `App.config` → `AppConfigSettingsProvider` → typed `AppSettings` (singleton). Validated at start-up by `AppSettingsValidator` (errors stop start-up, warnings are logged) |
+| Logging | Serilog: a daily rolling file (`Logs\app-YYYYMMDD.log`, size-capped, retention from configuration) plus an in-memory sink that feeds the live activity grid. Every message, string argument and exception passes through `SensitiveDataMasker` |
+| Secrets | `ISecretProtector` → `DpapiSecretProtector` (CurrentUser scope, application entropy, versioned `dpapi:v1:` prefix). Used for SQL passwords (Phase 2) and Git tokens (Phase 3) |
+| Error handling | Expected failures → `OperationResult` / status objects (no exceptions for control flow). Unexpected failures → global handlers (`Application.ThreadException`, `AppDomain.UnhandledException`, `TaskScheduler.UnobservedTaskException`), which log and show a friendly dialog |
+| Threading | All I/O is `async` (ADO.NET `OpenAsync` / `ExecuteReaderAsync`, HttpClient). Library code uses `ConfigureAwait(false)`; forms marshal events with `BeginInvoke`. The UI thread never blocks |
+| Audit | `IAuditService` writes to `dbo.AuditLog` (append-only, enforced by a trigger) and always to the log file. It pauses database writes for 2 minutes after a failure so an offline server doesn't slow the UI |
+| Single instance | Per-session mutex (configurable). Prevents two windows from running scripts concurrently |
+| SQL-injection safety | Application database: stored procedures with typed parameters only. Target-database identifiers (Phases 6–7) are quoted with `QUOTENAME` / `SqlCommandBuilder.QuoteIdentifier`, and values are always parameters |
+
+---
+
+## 3. Solution structure
+
+```text
+DatabaseBackupRestoreTool.sln
+├── Directory.Build.props              shared build settings (net48, C# 7.3, version)
+├── Directory.Packages.props           central NuGet versions
+├── src/
+│   ├── DatabaseBackupRestoreTool.Common/
+│   │   ├── Configuration/             AppSettings, AppConfigSettingsProvider, AppRuntimeInfo, AppDirectoryInitializer
+│   │   ├── Constants/                 AppConstants, ConfigKeys, AuditCategories
+│   │   ├── DependencyInjection/       AddCommonServices()
+│   │   ├── Helpers/                   Guard, PathHelper, OperationResult, IClock, FormatHelper, EnvironmentInfo
+│   │   ├── Logging/                   IAppLogger, SerilogAppLogger, SensitiveDataMasker, InMemoryLogSink, LoggingBootstrapper
+│   │   ├── Models/                    WorkflowStepId, status enums, AppDatabaseStatus, AuditEntry
+│   │   └── Security/                  ISecretProtector, DpapiSecretProtector, ICurrentUserService
+│   ├── DatabaseBackupRestoreTool.Data/
+│   │   ├── BackupRestore/             (Phases 6-7) BACKUP/RESTORE command builders and executors
+│   │   ├── DependencyInjection/       AddDataServices()
+│   │   ├── GitHub/                    (Phase 3) GitHub REST client, IGitProvider
+│   │   ├── Repositories/              application-database repositories (stored procedures)
+│   │   └── SqlServer/                 connection factory, command helpers, SQL error numbers
+│   ├── DatabaseBackupRestoreTool.Business/
+│   │   ├── DependencyInjection/       AddBusinessServices()
+│   │   ├── Interfaces/                IDashboardService, IWorkflowStateService, IAppSessionContext, IAuditService
+│   │   ├── Models/                    SessionState, WorkflowStepStatus, DashboardSnapshot
+│   │   ├── Services/                  implementations
+│   │   └── Validators/                ValidationResult, IValidator<T>, AppSettingsValidator
+│   └── DatabaseBackupRestoreTool.UI/
+│       ├── Controls/                  SidebarButton, CardPanel, KpiCard, StatusBadge, WorkflowStepItem, ThinProgressBar
+│       ├── Forms/                     MainForm, DashboardForm, ModulePlaceholderForm (+ one form per module in later phases)
+│       ├── Infrastructure/            CompositionRoot
+│       ├── Models/                    BadgeKind, StatusPresentation
+│       ├── Navigation/                AppModule, ModuleCatalog, NavigationService, IModulePage
+│       ├── Resources/                 AppIcon.ico
+│       ├── Services/                  DialogService, StatusService
+│       ├── Theme/                     AppTheme, Glyphs, ThemeHelper, UiScale, AppIcons
+│       ├── App.config, app.manifest, Program.cs
+├── tests/
+│   └── DatabaseBackupRestoreTool.Tests/   NUnit tests (Common, Data, Business)
+├── database/
+│   └── ApplicationDatabase/           numbered, idempotent deployment scripts + Deploy-ApplicationDatabase.cmd
+└── docs/
+```
+
+**Project format:** SDK-style `.csproj` files targeting `net48`. Visual Studio 2022 opens them with
+full Windows Forms designer support. They also build with `msbuild`/`dotnet build` on build agents
+that don't have the 4.8 targeting pack, thanks to `Microsoft.NETFramework.ReferenceAssemblies`.
+Language version is **C# 7.3**, the version supported for .NET Framework 4.8.
+
+**Forms and modules:** each sidebar module is a `Form` hosted inside the main window
+(`TopLevel = false`, docked). The navigation service creates each page once and keeps it, so
+state survives navigation: selected scripts, a running execution. Pages implement
+`IModulePage` (`OnNavigatedTo`, `CanNavigateAway`). A page can veto navigation or closing while
+an execution is running.
+
+| Sidebar module | Form | Phase |
+|---|---|---|
+| Dashboard | `DashboardForm` | 1 |
+| Database Connections | `DatabaseConnectionForm` ✅ | 2 |
+| Repository Management | `RepositoryManagementForm` | 3 |
+| SQL Scripts | `SqlScriptExecutionForm` (files tab + execution grid) | 4–5 |
+| Database Backup | `DatabaseBackupForm` | 6 |
+| Database Restore | `DatabaseRestoreForm` | 7 |
+| Script Testing | `SqlScriptTestingForm` | 8 |
+| Execution History / Reports | `ExecutionReportForm` | 9 |
+| Settings | `SettingsForm` | 10 |
+
+---
+
+## 4. NuGet packages
+
+All packages are versioned centrally in `Directory.Packages.props`. Every package listed supports
+.NET Framework 4.8.
+
+### In use (Phase 1)
+
+| Package | Version | Used by | Purpose |
+|---|---|---|---|
+| Microsoft.Extensions.DependencyInjection | 8.0.1 | UI | DI container |
+| Microsoft.Extensions.DependencyInjection.Abstractions | 8.0.2 | Common, Data, Business | `IServiceCollection` registration extensions |
+| Microsoft.Data.SqlClient | 5.2.2 | Data | SQL Server ADO.NET provider (TLS 1.2/1.3, `Encrypt=Strict`, async) |
+| Serilog | 4.2.0 | Common | Structured logging |
+| Serilog.Sinks.File | 6.0.0 | Common | Rolling log files |
+| Microsoft.NETFramework.ReferenceAssemblies | 1.0.3 | all (build only) | .NET 4.8 reference assemblies for build agents |
+| NUnit / NUnit3TestAdapter / Microsoft.NET.Test.Sdk | 3.14.0 / 4.6.0 / 17.11.1 | Tests | Unit tests in Visual Studio Test Explorer |
+
+Framework references: `System.Configuration` (App.config), `System.Security` (DPAPI),
+`System.Windows.Forms` and `System.Drawing`.
+
+### Planned (versions are pinned when the phase is implemented and verified)
+
+| Phase | Package | Purpose |
+|---|---|---|
+| 3 | *(none: `HttpClient` + `System.Text.Json`, already a transitive dependency)* | GitHub REST API v3 |
+| 5 | Microsoft.SqlServer.TransactSql.ScriptDom | Correct GO batch splitting; detection of destructive statements (DROP, TRUNCATE, DELETE without WHERE) |
+| 9 | PDFsharp-MigraDoc | PDF report export (MIT licence) |
+| 9 | ClosedXML | Excel export (MIT licence) |
+| 9 | CsvHelper | CSV export |
+
+---
+
+## 5. Application database design
+
+The tool keeps its own data in an **application database** (default `DatabaseBackupRestoreTool`,
+LocalDB or any SQL Server 2016 SP1+). It is separate from the **target databases** that scripts
+run against. All access goes through stored procedures. The `DbToolApplication` role gets EXECUTE
+on those procedures only, with no table permissions. Schema changes ship as numbered, idempotent
+scripts recorded in `dbo.SchemaVersion`. On every refresh the application compares the recorded
+version with `AppConstants.ExpectedAppDatabaseSchemaVersion` and reports outdated schemas.
+
+```mermaid
+erDiagram
+    SchemaVersion { int VersionNumber PK }
+    AppSetting { nvarchar SettingKey PK }
+    AuditLog { bigint AuditLogId PK }
+
+    ConnectionProfile ||--o{ ExecutionSession : "target of"
+    RepositoryProfile ||--o{ ScriptSyncSnapshot : "synchronised as"
+    ScriptSyncSnapshot ||--o{ ScriptFile : contains
+    ExecutionSession ||--o{ ScriptExecution : runs
+    ScriptExecution ||--o{ ScriptBatchExecution : "split into"
+    ExecutionSession ||--o{ ExecutionLogEntry : logs
+    ExecutionSession |o--o| BackupHistory : "pre-execution backup"
+    BackupHistory ||--o{ RestoreHistory : "restored by"
+    TestRun ||--o{ TestCaseResult : contains
+    ConnectionProfile ||--o{ TestRun : "tested on"
+    AppRole ||--o{ AppUserRole : "granted to"
+```
+
+| Table | Phase | Key columns (summary) |
+|---|---|---|
+| `SchemaVersion` | 1 ✅ | VersionNumber, ScriptName, AppliedUtc, AppliedBy |
+| `AppSetting` | 1 ✅ | SettingKey, SettingValue, Description, UpdatedUtc/By |
+| `AuditLog` | 1 ✅ | EventTimeUtc, UserName, MachineName, Category, Action, Details (masked), Outcome, CorrelationId. **Append-only** (trigger) |
+| `ConnectionProfile` / `ConnectionProfileUsage` | 2 ✅ | ProfileName, OwnerUserName, ServerName, InstanceName, Port, DatabaseName, AuthenticationType, UserName, ProtectedPassword (DPAPI only, enforced by CHECK), EncryptMode, TrustServerCertificate, ConnectTimeoutSeconds, ApplicationIntent, MultiSubnetFailover, Environment, RowVersion · LastUsedUtc, LastTestSucceededUtc, UseCount |
+| `RepositoryProfile` | 3 | Provider, Owner, Name, Url, DefaultBranch, ScriptFolderPath, ProtectedToken (DPAPI), OwnerUserName |
+| `ScriptSyncSnapshot` / `ScriptFile` | 4 | Branch, CommitSha, LocalFolder, SyncedUtc · RelativePath, SizeBytes, GitBlobSha, LocalBlobSha, ExecutionOrder |
+| `ExecutionSession` | 5 | ExecutionSessionId (GUID), Server/Database, IsProduction, Repository, Branch, CommitSha, Mode (RunSelected/RunAll), FailurePolicy, TransactionMode, Totals, OverallStatus, BackupHistoryId, ExecutedBy, Started/CompletedUtc |
+| `ScriptExecution` / `ScriptBatchExecution` | 5 | Sequence, ScriptName, RelativePath, FileSha256, Status, Duration, RowsAffected, ErrorNumber, ErrorMessage, BatchNumber, LineNumber, RolledBack |
+| `ExecutionLogEntry` | 5 | ExecutionSessionId, ScriptExecutionId, TimestampUtc, Level, Message |
+| `BackupHistory` | 6 | Database, BackupType, FilePath, Started/CompletedUtc, SizeBytes, Checksum, IsVerified, Status, ExecutionSessionId, Error |
+| `RestoreHistory` | 7 | Source file/backup, TargetDatabase, ReplaceExisting, AuthorizedBy, Status, VerificationResult, Error |
+| `TestRun` / `TestCaseResult` | 8 | Target database, totals, status · TestName, TestType, ObjectName, Expected, Actual, Status, Duration, Error |
+| `AppRole` / `AppUserRole` | 10 | Viewer, Developer, DBA, Administrator ↔ Windows accounts or groups |
+
+Phase 1 stored procedures: `usp_App_GetSchemaInfo`, `usp_AuditLog_Insert`, `usp_AuditLog_GetRecent`,
+`usp_AuditLog_Purge`, `usp_AppSetting_Get`, `usp_AppSetting_Upsert`.
+Phase 2 stored procedures: `usp_ConnectionProfile_List`, `_Get`, `_Save`, `_Delete`, `_MarkUsed`.
+
+---
+
+## 6. UI design
+
+### 6.1 Main window (shell)
+
+```text
+┌────────────────────┬─────────────────────────────────────────────────────────────────────┐
+│ [logo] Database    │  Dashboard                                 ● App DB: Ready  ● Connected│
+│        Backup      │  Workflow progress, connection status…                                │
+│ OVERVIEW           ├─────────────────────────────────────────────────────────────────────┤
+│ ▌⌂ Dashboard       │                                                                       │
+│ WORKFLOW           │                                                                       │
+│   Database Conn.   │                 Module page (Form hosted in content area)             │
+│   Repository Mgmt  │                                                                       │
+│   SQL Scripts      │                                                                       │
+│ DATABASE           │                                                                       │
+│   Database Backup  │                                                                       │
+│   Database Restore │                                                                       │
+│   Script Testing   │                                                                       │
+│ RESULTS            │                                                                       │
+│   Execution History│                                                                       │
+│   Reports          │                                                                       │
+│ SYSTEM             │                                                                       │
+│   Settings         │                                                                       │
+│ ───────────────    │                                                                       │
+│ user · machine     │                                                                       │
+├────────────────────┴─────────────────────────────────────────────────────────────────────┤
+│ status message                       │ App DB: Ready │ SQL01 / RecruitmentDB │ v1.0 │ clock │
+└──────────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+### 6.2 Dashboard (Phase 1)
+
+```text
+ Welcome, jsmith                                          [ Refresh ] [ Continue: <next step> ]
+ Next: step 1 of 12 - Enter connection details. …
+┌ ACTIVE CONNECTION ─┐┌ REPOSITORY & BRANCH ┐┌ SQL SCRIPTS ───────┐┌ LAST EXECUTION ─────┐
+│ RecruitmentDB      ││ org/db-scripts      ││ 12                 ││ PARTIAL SUCCESS     │
+│ SQL01 · PRODUCTION ││ main · a1b2c3d      ││ 5 selected · synced││ 10 passed, 2 failed │
+└────────────────────┘└─────────────────────┘└────────────────────┘└─────────────────────┘
+┌ Workflow ─────────────────────────────────────────┐┌ System status ─────────────────────┐
+│ 3 of 12 steps completed ▓▓▓▓░░░░░░░░░░             ││ Application DB   ● Ready           │
+│ ✔ 1 Enter connection details  │ 7 Download scripts ││ Target   (localdb)\… / DatabaseB…  │
+│ ✔ 2 Test the connection       │ 8 Review & select  ││ Schema   Version 1 · SQL 16.0…     │
+│ ✔ 3 Establish connection      │ 9 Backup (optional)││ Windows user · Machine · .NET 4.8  │
+│ ● 4 Select a Git repository   │10 Execute scripts  ││ Scripts / Logs / Reports folders   │
+│   5 Select a branch           │11 Test (optional)  ││ [Open scripts folder] [Open logs]  │
+│   6 Select script folder      │12 View report      │└────────────────────────────────────┘
+└────────────────────────────────────────────────────┘
+┌ Recent activity ───────────────────────────────────────────────────── [Open today's log] ┐
+│ Time      Level        Source       Message                                             │
+└─────────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+### 6.3 Design system
+
+| Token | Value | Use |
+|---|---|---|
+| Sidebar | `#0F172A` (hover `#182236`, active `#1E293B`, accent bar `#3B82F6`) | Navigation |
+| Content background | `#F1F5F9` | Page background |
+| Surface / border | `#FFFFFF` / `#E2E8F0` | Cards, grids |
+| Text | primary `#0F172A`, secondary `#475569`, muted `#64748B` | Typography |
+| Accent | `#2563EB` (hover `#1D4ED8`) | Primary buttons, current step |
+| Success / Warning / Danger / Info | `#16A34A` / `#D97706` / `#DC2626` / `#0284C7` with soft backgrounds | Badges, statuses |
+| Font | Segoe UI 9 pt (body), Segoe UI Semibold 11.25 / 15.75 pt (headings) | |
+| Icons | Segoe MDL2 Assets (Windows 10/11); hidden gracefully when unavailable | |
+
+**Reusable controls:** `CardPanel` (rounded card with an optional accent strip), `KpiCard`,
+`StatusBadge` (pill with a dot), `SidebarButton`, `WorkflowStepItem` (stepper row) and
+`ThinProgressBar`. Status text and colours come from one mapping (`StatusPresentation`), so
+"Passed", "Failed", "PARTIAL SUCCESS" and the rest look the same on every screen.
+
+**Interaction rules:**
+- Every long operation is async, shows progress, and can be cancelled where possible.
+- Destructive actions need confirmation. From Phase 5, production targets require typing the
+  database name.
+- Errors appear as a short, plain-language message followed by the technical details,
+  already masked of secrets. Full details go to the log file.
+- The status bar shows the latest outcome. The activity grid shows the live log.
+
+**Accessibility and DPI:**
+- Full keyboard navigation: Tab order, Enter/Space on steps, `Ctrl+1…9/0` for modules,
+  `F5` to refresh.
+- Visible focus cues and accessible names on custom controls.
+- System-DPI aware (100–200%). Custom-painted metrics scale through `UiScale`.
+
+---
+
+## 7. Execution workflow
+
+| # | Step | Module | Completed when | Prerequisites |
+|---|---|---|---|---|
+| 1 | Enter connection details | Database Connections | details entered | – |
+| 2 | Test the connection | Database Connections | test succeeded (failure is shown as *Failed*) | 1 |
+| 3 | Establish and save the connection | Database Connections | connected | 2 |
+| 4 | Select a Git repository | Repository Management | repository chosen | – |
+| 5 | Select a branch | Repository Management | branch chosen | 4 |
+| 6 | Select the SQL script folder | Repository Management | folder chosen | 5 |
+| 7 | Download SQL scripts | SQL Scripts | ≥ 1 script downloaded | 6 |
+| 8 | Review and select scripts | SQL Scripts | ≥ 1 script selected | 7 |
+| 9 | Take a database backup *(optional, recommended)* | Database Backup | backup succeeded | 3 |
+| 10 | Execute scripts | SQL Scripts | execution status SUCCESS | 3, 8 |
+| 11 | Test database objects and scripts *(optional)* | Script Testing | test run SUCCESS | 3 |
+| 12 | View report and logs | Reports | report viewed | any execution or test run with results |
+
+These rules live in `WorkflowStateService` as pure, unit-tested logic. The dashboard shows them,
+highlights the next step, and links each step to its module.
+
+Planned execution sequence (Phase 5):
+1. Confirm the target (server, database, repository, branch, commit, script count).
+2. Production check: block or require typed confirmation.
+3. Optional automatic pre-execution backup (`<Db>_<yyyyMMdd_HHmmss>_PreExecution.bak`); abort
+   if it fails.
+4. Run scripts in deterministic order. Each script is split into batches. Each batch is recorded
+   with its duration, rows affected and errors.
+5. Apply the failure policy (Stop on First Failure / Continue on Failure). Cancel is honoured
+   between batches and via `SqlCommand.Cancel`.
+6. Persist the session and per-script results, then compute the overall status (SUCCESS / FAILED /
+   PARTIAL SUCCESS / CANCELLED / NO SCRIPTS). Audit the session, then open the report.
+
+---
+
+## 8. Phase roadmap
+
+| Phase | Scope | Status |
+|---|---|---|
+| 1 | Solution setup, architecture, cross-cutting infrastructure, application database v1, dashboard | Delivered |
+| 2 | SQL Server connection configuration, Test Connection, saved profiles (DPAPI) | **Delivered (this phase)** |
+| 3 | GitHub repository and branch selection | Planned |
+| 4 | SQL script download and local folder management | Planned |
+| 5 | Script execution engine: Run Selected / Run All | Planned |
+| 6 | Database backup | Planned |
+| 7 | Database restore | Planned |
+| 8 | SQL script testing module | Planned |
+| 9 | Execution logs, history and report exports | Planned |
+| 10 | Security hardening (roles, restrictions), error handling, full application testing | Planned |

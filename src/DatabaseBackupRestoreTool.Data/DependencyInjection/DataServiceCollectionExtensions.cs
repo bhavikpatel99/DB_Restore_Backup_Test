@@ -1,0 +1,21 @@
+using Microsoft.Extensions.DependencyInjection;
+using DatabaseBackupRestoreTool.Data.Repositories;
+using DatabaseBackupRestoreTool.Data.SqlServer;
+
+namespace DatabaseBackupRestoreTool.Data.DependencyInjection
+{
+    public static class DataServiceCollectionExtensions
+    {
+        /// <summary>Registers Data-layer repositories and connection factories.</summary>
+        public static IServiceCollection AddDataServices(this IServiceCollection services)
+        {
+            services.AddSingleton<IAppDatabaseConnectionFactory, AppDatabaseConnectionFactory>();
+            services.AddSingleton<IApplicationDatabaseRepository, ApplicationDatabaseRepository>();
+            services.AddSingleton<IAuditLogRepository, AuditLogRepository>();
+            services.AddSingleton<IConnectionProfileRepository, ConnectionProfileRepository>();
+            services.AddSingleton<ITargetConnectionStringFactory, TargetConnectionStringFactory>();
+            services.AddSingleton<ISqlServerProbe, SqlServerProbe>();
+            return services;
+        }
+    }
+}

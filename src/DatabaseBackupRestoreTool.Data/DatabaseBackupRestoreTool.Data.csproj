@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Data layer: ADO.NET access to the application database (stored procedures only),
+       SQL Server target-database operations, GitHub API access and backup/restore commands. -->
+  <PropertyGroup>
+    <OutputType>Library</OutputType>
+    <RootNamespace>DatabaseBackupRestoreTool.Data</RootNamespace>
+    <AssemblyName>DatabaseBackupRestoreTool.Data</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\DatabaseBackupRestoreTool.Common\DatabaseBackupRestoreTool.Common.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Data.SqlClient" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Folders reserved for later phases (Phase 3: GitHub, Phases 6-7: BackupRestore). -->
+    <Folder Include="GitHub\" />
+    <Folder Include="BackupRestore\" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="DatabaseBackupRestoreTool.Tests" />
+  </ItemGroup>
+</Project>

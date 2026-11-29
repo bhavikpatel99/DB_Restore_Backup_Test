@@ -1,1 +1,47 @@
-# DB_Restore_Backup_Test
+# Database Backup, Restore & SQL Script Testing Tool
+
+A Windows Forms desktop application (C#, .NET Framework 4.8) for developers and DBAs. You can:
+
+1. connect to SQL Server (connections tested and saved securely)
+2. pick a GitHub repository, branch and script folder
+3. download the SQL scripts into a local folder
+4. back up the target database
+5. run selected scripts or Run All, with live progress
+6. restore backups, preferably to a separate test database
+7. test database objects
+8. produce execution reports (PDF, Excel, CSV, TXT)
+
+> **Status: Phase 2 of 10 delivered.**
+> - Phase 1: architecture, infrastructure, dashboard.
+> - Phase 2: SQL Server connections. Test Connection, Make Connection, saved profiles with
+>   DPAPI-protected passwords, switching between profiles, production detection.
+>
+> The other modules show placeholder pages until their phase is delivered.
+
+## Quick start
+
+1. Open `DatabaseBackupRestoreTool.sln` in **Visual Studio 2022** (.NET desktop development workload,
+   .NET Framework 4.8 targeting pack).
+2. Deploy the application database (LocalDB by default):
+   ```bash
+   database\ApplicationDatabase\Deploy-ApplicationDatabase.cmd "(localdb)\MSSQLLocalDB"
+   ```
+3. Set **DatabaseBackupRestoreTool.UI** as the startup project and press **F5**.
+
+## Solution layout
+
+| Project | Role |
+|---|---|
+| `src/DatabaseBackupRestoreTool.UI` | Windows Forms application, composition root |
+| `src/DatabaseBackupRestoreTool.Business` | Services, workflow rules, validators |
+| `src/DatabaseBackupRestoreTool.Data` | ADO.NET (stored procedures), SQL Server, GitHub, backup/restore |
+| `src/DatabaseBackupRestoreTool.Common` | Logging with secret masking, DPAPI, configuration, helpers |
+| `tests/DatabaseBackupRestoreTool.Tests` | NUnit unit tests |
+| `database/ApplicationDatabase` | Numbered, idempotent SQL deployment scripts |
+
+## Documentation
+
+- [Architecture](docs/01-Architecture.md): layers, solution structure, NuGet packages, data model, UI design, workflow, roadmap
+- [Installation and configuration](docs/Installation-and-Configuration.md)
+- [Phase 1 delivery notes](docs/Phase-1-Delivery.md): files, packages, SQL, testing instructions, validation checklist
+- [Phase 2 delivery notes](docs/Phase-2-Delivery.md): database connection module

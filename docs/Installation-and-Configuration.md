@@ -1,0 +1,117 @@
+# Installation and configuration
+
+## 1. Prerequisites
+
+| Component | Requirement |
+|---|---|
+| Operating system | Windows 10 / 11, or Windows Server 2016 or later |
+| Runtime | .NET Framework 4.8 or 4.8.1 (included in current Windows versions) |
+| Application database | SQL Server 2016 SP1 or later: LocalDB, Express, Standard, Enterprise or Azure SQL Managed Instance |
+| Build (developers) | Visual Studio 2022 (17.2 or later) with the **.NET desktop development** workload and the **.NET Framework 4.8 targeting pack** |
+| Database deployment | `sqlcmd` (installed with SSMS or the SQL Server command-line tools), or SSMS / Azure Data Studio |
+
+LocalDB ships with Visual Studio (`(localdb)\MSSQLLocalDB`). It is the default application
+database for a single-user installation.
+
+## 2. Build
+
+### Visual Studio
+1. Open `DatabaseBackupRestoreTool.sln`.
+2. Set **DatabaseBackupRestoreTool.UI** as the startup project (right-click → *Set as Startup Project*).
+3. **Build → Build Solution** (`Ctrl+Shift+B`). NuGet packages are restored automatically.
+4. Press `F5` to run.
+
+### Command line
+```bash
+msbuild DatabaseBackupRestoreTool.sln /restore /p:Configuration=Release
+```
+or, with the .NET SDK installed:
+```bash
+dotnet build DatabaseBackupRestoreTool.sln -c Release
+```
+The application is written to `src\DatabaseBackupRestoreTool.UI\bin\Release\net48\`. Copy that
+whole folder to install it (xcopy deployment). The `Microsoft.Data.SqlClient.SNI.*.dll` files in
+the folder are required.
+
+## 3. Deploy the application database
+
+Run the deployment batch file from `database\ApplicationDatabase`:
+
+```bash
+Deploy-ApplicationDatabase.cmd "(localdb)\MSSQLLocalDB"
+```
+or for a shared server:
+```bash
+Deploy-ApplicationDatabase.cmd SQL01\INSTANCE
+```
+
+The scripts are idempotent and safe to run again. They create or upgrade the
+`DatabaseBackupRestoreTool` database, the tables, the stored procedures and the `DbToolApplication`
+role, and record the schema version (currently 2).
+
+Alternatively, execute the numbered scripts in SSMS in order: `000_CreateDatabase.sql`,
+`001_Phase1_CoreSchema.sql`, `002_Phase2_ConnectionProfiles.sql`. When you upgrade, run the scripts
+you haven't applied yet. Re-running all of them is also safe.
+
+### Grant access (shared server)
+The application needs only EXECUTE permission on its procedures, which the role provides:
+```sql
+USE [DatabaseBackupRestoreTool];
+CREATE USER [DOMAIN\DbToolUsers] FOR LOGIN [DOMAIN\DbToolUsers];
+ALTER ROLE [DbToolApplication] ADD MEMBER [DOMAIN\DbToolUsers];
+```
+
+## 4. Configure `DatabaseBackupRestoreTool.exe.config`
+
+`App.config` becomes `DatabaseBackupRestoreTool.exe.config` next to the executable.
+
+| Key | Default | Meaning |
+|---|---|---|
+| `DataRootFolder` | `%LOCALAPPDATA%\DatabaseBackupTool` | Root for local data. Environment variables are expanded |
+| `ScriptsFolder` | `DatabaseScripts` | Downloaded scripts (`DatabaseScripts\Repository\Branch\…`). Relative paths resolve against `DataRootFolder` |
+| `LogsFolder` | `Logs` | Daily log files `app-YYYYMMDD.log` |
+| `ReportsFolder` | `Reports` | Exported reports |
+| `DefaultCommandTimeoutSeconds` | `300` | Script command timeout (1–86400) |
+| `ConnectionTimeoutSeconds` | `15` | Connection timeout (1–300) |
+| `LogRetentionDays` | `30` | Number of daily log files kept (1–3650) |
+| `MinimumLogLevel` | `Information` | `Verbose`, `Debug`, `Information`, `Warning`, `Error` or `Fatal` |
+| `AllowMultipleInstances` | `false` | `false` allows one instance per Windows session |
+| `ProductionNamePatterns` | `prod,prd,live,production` | Words that mark a server, instance, database or profile name as production (for example `SQLPROD01`, `PRODDB`, `Sales_Prod`) |
+| connection string `AppDatabase` | LocalDB, Integrated Security | The application database |
+
+Invalid values stop start-up with a message that lists every problem. Warnings (for example, no
+application database configured) are written to the log, and the dashboard shows them.
+
+### Protecting the connection string
+Prefer **Integrated Security**. If a SQL login is unavoidable, encrypt the `<connectionStrings>`
+section with Windows DPAPI on the target machine. Run this in PowerShell as the user (or on the
+machine) that will run the tool:
+
+```powershell
+Add-Type -AssemblyName System.Configuration
+$exe = 'C:\Tools\DatabaseBackupRestoreTool\DatabaseBackupRestoreTool.exe'
+$config = [System.Configuration.ConfigurationManager]::OpenExeConfiguration($exe)
+$section = $config.GetSection('connectionStrings')
+$section.SectionInformation.ProtectSection('DataProtectionConfigurationProvider')
+$config.Save()
+```
+The application reads the encrypted section transparently. Never commit a password to source
+control.
+
+### Saved connection profiles
+Connection profiles are stored in the application database per Windows user. Saved passwords are
+encrypted with Windows DPAPI for that user. On another computer, or as another user, the password
+must be entered again. The database rejects any password value that is not DPAPI-protected.
+
+## 5. Files and folders created at run time
+
+| Location | Content |
+|---|---|
+| `%LOCALAPPDATA%\DatabaseBackupTool\DatabaseScripts` | Scripts downloaded from Git (Phase 4) |
+| `%LOCALAPPDATA%\DatabaseBackupTool\Logs` | Application logs (secrets masked) |
+| `%LOCALAPPDATA%\DatabaseBackupTool\Reports` | Exported reports (Phase 9) |
+| Application database | Profiles, history, audit trail |
+
+## 6. Uninstall
+Delete the application folder and `%LOCALAPPDATA%\DatabaseBackupTool`. Optionally drop the
+`DatabaseBackupRestoreTool` database.
