@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using DatabaseBackupRestoreTool.Data.GitHub;
 using DatabaseBackupRestoreTool.Data.Repositories;
 using DatabaseBackupRestoreTool.Data.SqlServer;
 
@@ -15,6 +16,9 @@ namespace DatabaseBackupRestoreTool.Data.DependencyInjection
             services.AddSingleton<IConnectionProfileRepository, ConnectionProfileRepository>();
             services.AddSingleton<ITargetConnectionStringFactory, TargetConnectionStringFactory>();
             services.AddSingleton<ISqlServerProbe, SqlServerProbe>();
+            services.AddSingleton<IRepositoryProfileRepository, RepositoryProfileRepository>();
+            services.AddSingleton<IGitRepositoryProvider, GitHubRepositoryProvider>();
+            services.AddSingleton<IGitProviderFactory, GitProviderFactory>();
             return services;
         }
     }

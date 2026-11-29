@@ -91,7 +91,7 @@ DatabaseBackupRestoreTool.sln
 │   ├── DatabaseBackupRestoreTool.Data/
 │   │   ├── BackupRestore/             (Phases 6-7) BACKUP/RESTORE command builders and executors
 │   │   ├── DependencyInjection/       AddDataServices()
-│   │   ├── GitHub/                    (Phase 3) GitHub REST client, IGitProvider
+│   │   ├── GitHub/                    IGitRepositoryProvider, GitHub REST client, provider factory
 │   │   ├── Repositories/              application-database repositories (stored procedures)
 │   │   └── SqlServer/                 connection factory, command helpers, SQL error numbers
 │   ├── DatabaseBackupRestoreTool.Business/
@@ -132,7 +132,7 @@ an execution is running.
 |---|---|---|
 | Dashboard | `DashboardForm` | 1 |
 | Database Connections | `DatabaseConnectionForm` ✅ | 2 |
-| Repository Management | `RepositoryManagementForm` | 3 |
+| Repository Management | `RepositoryManagementForm` ✅ | 3 |
 | SQL Scripts | `SqlScriptExecutionForm` (files tab + execution grid) | 4–5 |
 | Database Backup | `DatabaseBackupForm` | 6 |
 | Database Restore | `DatabaseRestoreForm` | 7 |
@@ -166,7 +166,7 @@ Framework references: `System.Configuration` (App.config), `System.Security` (DP
 
 | Phase | Package | Purpose |
 |---|---|---|
-| 3 | *(none: `HttpClient` + `System.Text.Json`, already a transitive dependency)* | GitHub REST API v3 |
+| 3 ✅ | System.Text.Json 8.0.5 (+ `HttpClient`) | GitHub REST API v3 |
 | 5 | Microsoft.SqlServer.TransactSql.ScriptDom | Correct GO batch splitting; detection of destructive statements (DROP, TRUNCATE, DELETE without WHERE) |
 | 9 | PDFsharp-MigraDoc | PDF report export (MIT licence) |
 | 9 | ClosedXML | Excel export (MIT licence) |
@@ -208,7 +208,7 @@ erDiagram
 | `AppSetting` | 1 ✅ | SettingKey, SettingValue, Description, UpdatedUtc/By |
 | `AuditLog` | 1 ✅ | EventTimeUtc, UserName, MachineName, Category, Action, Details (masked), Outcome, CorrelationId. **Append-only** (trigger) |
 | `ConnectionProfile` / `ConnectionProfileUsage` | 2 ✅ | ProfileName, OwnerUserName, ServerName, InstanceName, Port, DatabaseName, AuthenticationType, UserName, ProtectedPassword (DPAPI only, enforced by CHECK), EncryptMode, TrustServerCertificate, ConnectTimeoutSeconds, ApplicationIntent, MultiSubnetFailover, Environment, RowVersion · LastUsedUtc, LastTestSucceededUtc, UseCount |
-| `RepositoryProfile` | 3 | Provider, Owner, Name, Url, DefaultBranch, ScriptFolderPath, ProtectedToken (DPAPI), OwnerUserName |
+| `RepositoryProfile` | 3 ✅ | OwnerUserName, ProfileName, Provider, ApiBaseUrl, RepositoryOwner, RepositoryName, BranchName, ScriptFolderPath, ProtectedToken (DPAPI only, CHECK), LastCommitSha, LastRefreshedUtc, RowVersion |
 | `ScriptSyncSnapshot` / `ScriptFile` | 4 | Branch, CommitSha, LocalFolder, SyncedUtc · RelativePath, SizeBytes, GitBlobSha, LocalBlobSha, ExecutionOrder |
 | `ExecutionSession` | 5 | ExecutionSessionId (GUID), Server/Database, IsProduction, Repository, Branch, CommitSha, Mode (RunSelected/RunAll), FailurePolicy, TransactionMode, Totals, OverallStatus, BackupHistoryId, ExecutedBy, Started/CompletedUtc |
 | `ScriptExecution` / `ScriptBatchExecution` | 5 | Sequence, ScriptName, RelativePath, FileSha256, Status, Duration, RowsAffected, ErrorNumber, ErrorMessage, BatchNumber, LineNumber, RolledBack |
@@ -221,6 +221,7 @@ erDiagram
 Phase 1 stored procedures: `usp_App_GetSchemaInfo`, `usp_AuditLog_Insert`, `usp_AuditLog_GetRecent`,
 `usp_AuditLog_Purge`, `usp_AppSetting_Get`, `usp_AppSetting_Upsert`.
 Phase 2 stored procedures: `usp_ConnectionProfile_List`, `_Get`, `_Save`, `_Delete`, `_MarkUsed`.
+Phase 3 stored procedures: `usp_RepositoryProfile_List`, `_Get`, `_Save`, `_Delete`, `_MarkRefreshed`.
 
 ---
 
@@ -350,8 +351,8 @@ Planned execution sequence (Phase 5):
 | Phase | Scope | Status |
 |---|---|---|
 | 1 | Solution setup, architecture, cross-cutting infrastructure, application database v1, dashboard | Delivered |
-| 2 | SQL Server connection configuration, Test Connection, saved profiles (DPAPI) | **Delivered (this phase)** |
-| 3 | GitHub repository and branch selection | Planned |
+| 2 | SQL Server connection configuration, Test Connection, saved profiles (DPAPI) | Delivered |
+| 3 | GitHub repository and branch selection | **Delivered (this phase)** |
 | 4 | SQL script download and local folder management | Planned |
 | 5 | Script execution engine: Run Selected / Run All | Planned |
 | 6 | Database backup | Planned |

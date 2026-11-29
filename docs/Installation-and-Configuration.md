@@ -47,10 +47,10 @@ Deploy-ApplicationDatabase.cmd SQL01\INSTANCE
 
 The scripts are idempotent and safe to run again. They create or upgrade the
 `DatabaseBackupRestoreTool` database, the tables, the stored procedures and the `DbToolApplication`
-role, and record the schema version (currently 2).
+role, and record the schema version (currently 3).
 
 Alternatively, execute the numbered scripts in SSMS in order: `000_CreateDatabase.sql`,
-`001_Phase1_CoreSchema.sql`, `002_Phase2_ConnectionProfiles.sql`. When you upgrade, run the scripts
+`001_Phase1_CoreSchema.sql`, `002_Phase2_ConnectionProfiles.sql`, `003_Phase3_RepositoryProfiles.sql`. When you upgrade, run the scripts
 you haven't applied yet. Re-running all of them is also safe.
 
 ### Grant access (shared server)
@@ -102,6 +102,17 @@ control.
 Connection profiles are stored in the application database per Windows user. Saved passwords are
 encrypted with Windows DPAPI for that user. On another computer, or as another user, the password
 must be entered again. The database rejects any password value that is not DPAPI-protected.
+
+### GitHub access
+- Public repositories work without a token (GitHub allows 60 anonymous requests per hour).
+- Private repositories need a personal access token:
+  - Fine-grained: *Contents: Read-only* on the repository.
+  - Classic: the *repo* scope.
+- Tokens are stored DPAPI-protected per Windows user when *Remember token* is ticked.
+- Outbound HTTPS to `api.github.com` (or your GitHub Enterprise Server) must be allowed. The Windows
+  system proxy is used with the signed-in user's credentials.
+- GitHub Enterprise Server: use `https://<server>/api/v3` as the API URL. It's filled in
+  automatically when you paste a repository URL from that server.
 
 ## 5. Files and folders created at run time
 
