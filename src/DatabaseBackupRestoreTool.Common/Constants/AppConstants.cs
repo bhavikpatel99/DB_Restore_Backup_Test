@@ -22,7 +22,7 @@ namespace DatabaseBackupRestoreTool.Common.Constants
         public const string AppDatabaseConnectionStringName = "AppDatabase";
 
         /// <summary>Schema version this build of the application expects in the application database.</summary>
-        public const int ExpectedAppDatabaseSchemaVersion = 1;
+        public const int ExpectedAppDatabaseSchemaVersion = 2;
 
         /// <summary>Per-user, per-session mutex used to prevent two instances running the same scripts concurrently.</summary>
         public const string SingleInstanceMutexName = @"Local\DatabaseBackupRestoreTool.SingleInstance";
@@ -36,6 +36,11 @@ namespace DatabaseBackupRestoreTool.Common.Constants
         public const int MaxConnectionTimeoutSeconds = 300;
         public const int MinLogRetentionDays = 1;
         public const int MaxLogRetentionDays = 3650;
+
+        public const int MaxProfileNameLength = 100;
+        public const int MaxServerNameLength = 256;
+        public const int MaxInstanceNameLength = 16;
+        public const int MaxSqlIdentifierLength = 128;
 
         /// <summary>Maximum number of log entries kept in memory for the live activity viewer.</summary>
         public const int InMemoryLogCapacity = 500;

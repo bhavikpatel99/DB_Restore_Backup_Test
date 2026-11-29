@@ -43,8 +43,11 @@
     <Compile Update="Forms\DashboardForm.cs" SubType="Form" />
     <Compile Update="Forms\DashboardForm.Designer.cs" DependentUpon="DashboardForm.cs" />
     <Compile Update="Forms\ModulePlaceholderForm.cs" SubType="Form" />
+    <Compile Update="Forms\DatabaseConnectionForm.cs" SubType="Form" />
+    <Compile Update="Forms\DatabaseConnectionForm.Designer.cs" DependentUpon="DatabaseConnectionForm.cs" />
     <Compile Update="Forms\ModulePlaceholderForm.Designer.cs" DependentUpon="ModulePlaceholderForm.cs" />
     <Compile Update="Controls\*.cs" SubType="Component" />
+    <Compile Update="Controls\NativeMethods.cs" SubType="Code" />
   </ItemGroup>
 
   <ItemGroup>

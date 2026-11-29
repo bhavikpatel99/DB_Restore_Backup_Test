@@ -45,12 +45,13 @@ or for a shared server:
 Deploy-ApplicationDatabase.cmd SQL01\INSTANCE
 ```
 
-The scripts are idempotent and safe to run again. They create the `DatabaseBackupRestoreTool`
-database, the tables, the stored procedures and the `DbToolApplication` role, and record schema
-version 1.
+The scripts are idempotent and safe to run again. They create or upgrade the
+`DatabaseBackupRestoreTool` database, the tables, the stored procedures and the `DbToolApplication`
+role, and record the schema version (currently 2).
 
-Alternatively, open `000_CreateDatabase.sql` and then `001_Phase1_CoreSchema.sql` in SSMS and
-execute them in that order.
+Alternatively, execute the numbered scripts in SSMS in order: `000_CreateDatabase.sql`,
+`001_Phase1_CoreSchema.sql`, `002_Phase2_ConnectionProfiles.sql`. When you upgrade, run the scripts
+you haven't applied yet. Re-running all of them is also safe.
 
 ### Grant access (shared server)
 The application needs only EXECUTE permission on its procedures, which the role provides:
@@ -75,7 +76,7 @@ ALTER ROLE [DbToolApplication] ADD MEMBER [DOMAIN\DbToolUsers];
 | `LogRetentionDays` | `30` | Number of daily log files kept (1–3650) |
 | `MinimumLogLevel` | `Information` | `Verbose`, `Debug`, `Information`, `Warning`, `Error` or `Fatal` |
 | `AllowMultipleInstances` | `false` | `false` allows one instance per Windows session |
-| `ProductionNamePatterns` | `prod,prd,live` | Name fragments that mark a server or database as production |
+| `ProductionNamePatterns` | `prod,prd,live,production` | Words that mark a server, instance, database or profile name as production (for example `SQLPROD01`, `PRODDB`, `Sales_Prod`) |
 | connection string `AppDatabase` | LocalDB, Integrated Security | The application database |
 
 Invalid values stop start-up with a message that lists every problem. Warnings (for example, no
@@ -96,6 +97,11 @@ $config.Save()
 ```
 The application reads the encrypted section transparently. Never commit a password to source
 control.
+
+### Saved connection profiles
+Connection profiles are stored in the application database per Windows user. Saved passwords are
+encrypted with Windows DPAPI for that user. On another computer, or as another user, the password
+must be entered again. The database rejects any password value that is not DPAPI-protected.
 
 ## 5. Files and folders created at run time
 

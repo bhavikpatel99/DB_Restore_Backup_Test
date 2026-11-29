@@ -30,6 +30,8 @@ namespace DatabaseBackupRestoreTool.UI.Navigation
             {
                 case AppModule.Dashboard:
                     return _services.GetRequiredService<DashboardForm>();
+                case AppModule.DatabaseConnections:
+                    return _services.GetRequiredService<DatabaseConnectionForm>();
                 default:
                     var placeholder = _services.GetRequiredService<ModulePlaceholderForm>();
                     placeholder.Configure(ModuleCatalog.Get(module));

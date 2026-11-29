@@ -131,7 +131,7 @@ an execution is running.
 | Sidebar module | Form | Phase |
 |---|---|---|
 | Dashboard | `DashboardForm` | 1 |
-| Database Connections | `DatabaseConnectionForm` | 2 |
+| Database Connections | `DatabaseConnectionForm` ✅ | 2 |
 | Repository Management | `RepositoryManagementForm` | 3 |
 | SQL Scripts | `SqlScriptExecutionForm` (files tab + execution grid) | 4–5 |
 | Database Backup | `DatabaseBackupForm` | 6 |
@@ -207,7 +207,7 @@ erDiagram
 | `SchemaVersion` | 1 ✅ | VersionNumber, ScriptName, AppliedUtc, AppliedBy |
 | `AppSetting` | 1 ✅ | SettingKey, SettingValue, Description, UpdatedUtc/By |
 | `AuditLog` | 1 ✅ | EventTimeUtc, UserName, MachineName, Category, Action, Details (masked), Outcome, CorrelationId. **Append-only** (trigger) |
-| `ConnectionProfile` | 2 | ProfileName, OwnerUserName, ServerName, InstanceName, Port, DatabaseName, AuthenticationType, UserName, ProtectedPassword (DPAPI, usable only by its owner), EncryptMode, TrustServerCertificate, Environment (Dev/Test/UAT/Production), IsProduction, LastUsedUtc |
+| `ConnectionProfile` / `ConnectionProfileUsage` | 2 ✅ | ProfileName, OwnerUserName, ServerName, InstanceName, Port, DatabaseName, AuthenticationType, UserName, ProtectedPassword (DPAPI only, enforced by CHECK), EncryptMode, TrustServerCertificate, ConnectTimeoutSeconds, ApplicationIntent, MultiSubnetFailover, Environment, RowVersion · LastUsedUtc, LastTestSucceededUtc, UseCount |
 | `RepositoryProfile` | 3 | Provider, Owner, Name, Url, DefaultBranch, ScriptFolderPath, ProtectedToken (DPAPI), OwnerUserName |
 | `ScriptSyncSnapshot` / `ScriptFile` | 4 | Branch, CommitSha, LocalFolder, SyncedUtc · RelativePath, SizeBytes, GitBlobSha, LocalBlobSha, ExecutionOrder |
 | `ExecutionSession` | 5 | ExecutionSessionId (GUID), Server/Database, IsProduction, Repository, Branch, CommitSha, Mode (RunSelected/RunAll), FailurePolicy, TransactionMode, Totals, OverallStatus, BackupHistoryId, ExecutedBy, Started/CompletedUtc |
@@ -220,6 +220,7 @@ erDiagram
 
 Phase 1 stored procedures: `usp_App_GetSchemaInfo`, `usp_AuditLog_Insert`, `usp_AuditLog_GetRecent`,
 `usp_AuditLog_Purge`, `usp_AppSetting_Get`, `usp_AppSetting_Upsert`.
+Phase 2 stored procedures: `usp_ConnectionProfile_List`, `_Get`, `_Save`, `_Delete`, `_MarkUsed`.
 
 ---
 
@@ -348,8 +349,8 @@ Planned execution sequence (Phase 5):
 
 | Phase | Scope | Status |
 |---|---|---|
-| 1 | Solution setup, architecture, cross-cutting infrastructure, application database v1, dashboard | **Delivered (this phase)** |
-| 2 | SQL Server connection configuration, Test Connection, saved profiles (DPAPI) | Planned |
+| 1 | Solution setup, architecture, cross-cutting infrastructure, application database v1, dashboard | Delivered |
+| 2 | SQL Server connection configuration, Test Connection, saved profiles (DPAPI) | **Delivered (this phase)** |
 | 3 | GitHub repository and branch selection | Planned |
 | 4 | SQL script download and local folder management | Planned |
 | 5 | Script execution engine: Run Selected / Run All | Planned |

@@ -1,3 +1,4 @@
+using System;
 using System.Drawing;
 using System.Reflection;
 using System.Windows.Forms;
@@ -10,12 +11,27 @@ namespace DatabaseBackupRestoreTool.UI.Theme
         public static void StylePrimaryButton(Button button)
         {
             StyleButtonBase(button);
-            button.BackColor = AppTheme.Accent;
             button.ForeColor = Color.White;
-            button.FlatAppearance.BorderColor = AppTheme.Accent;
             button.FlatAppearance.MouseOverBackColor = AppTheme.AccentHover;
             button.FlatAppearance.MouseDownBackColor = AppTheme.AccentHover;
             button.Font = AppTheme.SemiboldFont;
+            TrackEnabledColors(button, AppTheme.Accent, AppTheme.AccentDisabled);
+        }
+
+        /// <summary>
+        /// Flat buttons keep their back colour when disabled, which makes a disabled primary button look
+        /// clickable. Switch to a muted colour whenever the button is disabled.
+        /// </summary>
+        private static void TrackEnabledColors(Button button, Color enabledColor, Color disabledColor)
+        {
+            EventHandler apply = (sender, e) =>
+            {
+                Color color = button.Enabled ? enabledColor : disabledColor;
+                button.BackColor = color;
+                button.FlatAppearance.BorderColor = color;
+            };
+            button.EnabledChanged += apply;
+            apply(button, EventArgs.Empty);
         }
 
         public static void StyleSecondaryButton(Button button)
@@ -32,9 +48,8 @@ namespace DatabaseBackupRestoreTool.UI.Theme
         public static void StyleDangerButton(Button button)
         {
             StyleButtonBase(button);
-            button.BackColor = AppTheme.Danger;
             button.ForeColor = Color.White;
-            button.FlatAppearance.BorderColor = AppTheme.Danger;
+            TrackEnabledColors(button, AppTheme.Danger, Color.FromArgb(252, 165, 165));
             button.FlatAppearance.MouseOverBackColor = Color.FromArgb(185, 28, 28);
             button.FlatAppearance.MouseDownBackColor = Color.FromArgb(153, 27, 27);
             button.Font = AppTheme.SemiboldFont;

@@ -11,9 +11,12 @@ A Windows Forms desktop application (C#, .NET Framework 4.8) for developers and 
 7. test database objects
 8. produce execution reports (PDF, Excel, CSV, TXT)
 
-> **Status: Phase 1 of 10 delivered.** The solution structure, architecture, cross-cutting
-> infrastructure, application database v1 and the dashboard are in place. The other modules show
-> placeholder pages until their phase is delivered.
+> **Status: Phase 2 of 10 delivered.**
+> - Phase 1: architecture, infrastructure, dashboard.
+> - Phase 2: SQL Server connections. Test Connection, Make Connection, saved profiles with
+>   DPAPI-protected passwords, switching between profiles, production detection.
+>
+> The other modules show placeholder pages until their phase is delivered.
 
 ## Quick start
 
@@ -41,3 +44,4 @@ A Windows Forms desktop application (C#, .NET Framework 4.8) for developers and 
 - [Architecture](docs/01-Architecture.md): layers, solution structure, NuGet packages, data model, UI design, workflow, roadmap
 - [Installation and configuration](docs/Installation-and-Configuration.md)
 - [Phase 1 delivery notes](docs/Phase-1-Delivery.md): files, packages, SQL, testing instructions, validation checklist
+- [Phase 2 delivery notes](docs/Phase-2-Delivery.md): database connection module

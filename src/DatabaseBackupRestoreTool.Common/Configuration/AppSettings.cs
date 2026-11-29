@@ -34,7 +34,7 @@ namespace DatabaseBackupRestoreTool.Common.Configuration
 
         /// <summary>
         /// Case-insensitive name fragments that mark a server or database as production
-        /// (used from Phase 5 onwards for production protection), e.g. "prod", "prd", "live".
+        /// e.g. "prod", "prd", "live", "production" (see ProductionDetector for the matching rules).
         /// </summary>
         public IReadOnlyList<string> ProductionNamePatterns { get; set; } = new string[0];
 

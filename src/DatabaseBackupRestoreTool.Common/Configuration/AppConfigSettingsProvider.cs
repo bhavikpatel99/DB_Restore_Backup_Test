@@ -52,7 +52,7 @@ namespace DatabaseBackupRestoreTool.Common.Configuration
                 LogRetentionDays = GetInt(ConfigKeys.LogRetentionDays, 30),
                 MinimumLogLevel = Get(ConfigKeys.MinimumLogLevel) ?? "Information",
                 AllowMultipleInstances = GetBool(ConfigKeys.AllowMultipleInstances, false),
-                ProductionNamePatterns = (Get(ConfigKeys.ProductionNamePatterns) ?? "prod,prd,live")
+                ProductionNamePatterns = (Get(ConfigKeys.ProductionNamePatterns) ?? "prod,prd,live,production")
                     .Split(new[] { ',', ';' }, StringSplitOptions.RemoveEmptyEntries)
                     .Select(p => p.Trim())
                     .Where(p => p.Length > 0)

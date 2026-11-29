@@ -34,6 +34,7 @@ namespace DatabaseBackupRestoreTool.UI.Theme
         public static readonly Color Accent = Color.FromArgb(37, 99, 235);
         public static readonly Color AccentHover = Color.FromArgb(29, 78, 216);
         public static readonly Color AccentSoft = Color.FromArgb(239, 246, 255);
+        public static readonly Color AccentDisabled = Color.FromArgb(147, 180, 245);
         public static readonly Color Success = Color.FromArgb(22, 163, 74);
         public static readonly Color Warning = Color.FromArgb(217, 119, 6);
         public static readonly Color Danger = Color.FromArgb(220, 38, 38);

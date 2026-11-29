@@ -42,6 +42,7 @@ namespace DatabaseBackupRestoreTool.UI.Infrastructure
             // Forms: the main window is a singleton; module pages are created once by the navigation service.
             services.AddSingleton<MainForm>();
             services.AddTransient<DashboardForm>();
+            services.AddTransient<DatabaseConnectionForm>();
             services.AddTransient<ModulePlaceholderForm>();
             return services;
         }

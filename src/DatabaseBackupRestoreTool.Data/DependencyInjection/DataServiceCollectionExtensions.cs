@@ -12,6 +12,9 @@ namespace DatabaseBackupRestoreTool.Data.DependencyInjection
             services.AddSingleton<IAppDatabaseConnectionFactory, AppDatabaseConnectionFactory>();
             services.AddSingleton<IApplicationDatabaseRepository, ApplicationDatabaseRepository>();
             services.AddSingleton<IAuditLogRepository, AuditLogRepository>();
+            services.AddSingleton<IConnectionProfileRepository, ConnectionProfileRepository>();
+            services.AddSingleton<ITargetConnectionStringFactory, TargetConnectionStringFactory>();
+            services.AddSingleton<ISqlServerProbe, SqlServerProbe>();
             return services;
         }
     }

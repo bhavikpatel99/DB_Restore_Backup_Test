@@ -19,7 +19,7 @@ namespace DatabaseBackupRestoreTool.Tests.Common
             Assert.That(settings.ScriptsFolder, Is.EqualTo(Path.Combine(expectedRoot, "DatabaseScripts")));
             Assert.That(settings.DefaultCommandTimeoutSeconds, Is.EqualTo(300));
             Assert.That(settings.AllowMultipleInstances, Is.False);
-            Assert.That(settings.ProductionNamePatterns, Is.EquivalentTo(new[] { "prod", "prd", "live" }));
+            Assert.That(settings.ProductionNamePatterns, Is.EquivalentTo(new[] { "prod", "prd", "live", "production" }));
             Assert.That(settings.AppDatabaseConnectionString, Is.Null);
         }
 
