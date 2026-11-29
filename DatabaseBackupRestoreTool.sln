@@ -1,0 +1,57 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{1FAB0069-C02B-4B91-A201-C585B618561D}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DatabaseBackupRestoreTool.Common", "src\DatabaseBackupRestoreTool.Common\DatabaseBackupRestoreTool.Common.csproj", "{39FC325A-6A3E-4F82-8679-241DA6E0D49F}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DatabaseBackupRestoreTool.Data", "src\DatabaseBackupRestoreTool.Data\DatabaseBackupRestoreTool.Data.csproj", "{6A6737F1-7C57-48CE-976A-CB8E5055B98A}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DatabaseBackupRestoreTool.Business", "src\DatabaseBackupRestoreTool.Business\DatabaseBackupRestoreTool.Business.csproj", "{3162B490-DEEB-4839-98FD-1C4FB662C8B8}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DatabaseBackupRestoreTool.UI", "src\DatabaseBackupRestoreTool.UI\DatabaseBackupRestoreTool.UI.csproj", "{13B57517-E482-40B0-BB2A-9B3E9139BAC7}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{9C86C319-46DA-4F78-A8A3-CB3302C062BE}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DatabaseBackupRestoreTool.Tests", "tests\DatabaseBackupRestoreTool.Tests\DatabaseBackupRestoreTool.Tests.csproj", "{5723DFEE-F47B-4E2D-9D09-370D8A6F1D2D}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{39FC325A-6A3E-4F82-8679-241DA6E0D49F}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{39FC325A-6A3E-4F82-8679-241DA6E0D49F}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{39FC325A-6A3E-4F82-8679-241DA6E0D49F}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{39FC325A-6A3E-4F82-8679-241DA6E0D49F}.Release|Any CPU.Build.0 = Release|Any CPU
+		{6A6737F1-7C57-48CE-976A-CB8E5055B98A}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{6A6737F1-7C57-48CE-976A-CB8E5055B98A}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{6A6737F1-7C57-48CE-976A-CB8E5055B98A}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{6A6737F1-7C57-48CE-976A-CB8E5055B98A}.Release|Any CPU.Build.0 = Release|Any CPU
+		{3162B490-DEEB-4839-98FD-1C4FB662C8B8}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{3162B490-DEEB-4839-98FD-1C4FB662C8B8}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{3162B490-DEEB-4839-98FD-1C4FB662C8B8}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{3162B490-DEEB-4839-98FD-1C4FB662C8B8}.Release|Any CPU.Build.0 = Release|Any CPU
+		{13B57517-E482-40B0-BB2A-9B3E9139BAC7}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{13B57517-E482-40B0-BB2A-9B3E9139BAC7}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{13B57517-E482-40B0-BB2A-9B3E9139BAC7}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{13B57517-E482-40B0-BB2A-9B3E9139BAC7}.Release|Any CPU.Build.0 = Release|Any CPU
+		{5723DFEE-F47B-4E2D-9D09-370D8A6F1D2D}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{5723DFEE-F47B-4E2D-9D09-370D8A6F1D2D}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{5723DFEE-F47B-4E2D-9D09-370D8A6F1D2D}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{5723DFEE-F47B-4E2D-9D09-370D8A6F1D2D}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{39FC325A-6A3E-4F82-8679-241DA6E0D49F} = {1FAB0069-C02B-4B91-A201-C585B618561D}
+		{6A6737F1-7C57-48CE-976A-CB8E5055B98A} = {1FAB0069-C02B-4B91-A201-C585B618561D}
+		{3162B490-DEEB-4839-98FD-1C4FB662C8B8} = {1FAB0069-C02B-4B91-A201-C585B618561D}
+		{13B57517-E482-40B0-BB2A-9B3E9139BAC7} = {1FAB0069-C02B-4B91-A201-C585B618561D}
+		{5723DFEE-F47B-4E2D-9D09-370D8A6F1D2D} = {9C86C319-46DA-4F78-A8A3-CB3302C062BE}
+	EndGlobalSection
+EndGlobal

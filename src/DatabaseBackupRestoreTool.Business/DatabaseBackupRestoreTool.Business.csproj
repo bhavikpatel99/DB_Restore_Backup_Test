@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Business layer: services, workflow rules and validators. Depends on Data and Common,
+       never on the UI. -->
+  <PropertyGroup>
+    <OutputType>Library</OutputType>
+    <RootNamespace>DatabaseBackupRestoreTool.Business</RootNamespace>
+    <AssemblyName>DatabaseBackupRestoreTool.Business</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\DatabaseBackupRestoreTool.Common\DatabaseBackupRestoreTool.Common.csproj" />
+    <ProjectReference Include="..\DatabaseBackupRestoreTool.Data\DatabaseBackupRestoreTool.Data.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="DatabaseBackupRestoreTool.Tests" />
+  </ItemGroup>
+</Project>

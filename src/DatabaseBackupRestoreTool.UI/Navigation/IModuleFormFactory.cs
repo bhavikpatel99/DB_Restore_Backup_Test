@@ -1,0 +1,40 @@
+using System;
+using System.Windows.Forms;
+using Microsoft.Extensions.DependencyInjection;
+using DatabaseBackupRestoreTool.UI.Forms;
+
+namespace DatabaseBackupRestoreTool.UI.Navigation
+{
+    /// <summary>Creates the page (form) for a module.</summary>
+    public interface IModuleFormFactory
+    {
+        Form Create(AppModule module);
+    }
+
+    /// <summary>
+    /// Resolves module forms from the DI container. Modules whose phase is not delivered yet get a
+    /// <see cref="ModulePlaceholderForm"/>; each later phase replaces one placeholder with its real form.
+    /// </summary>
+    public sealed class ModuleFormFactory : IModuleFormFactory
+    {
+        private readonly IServiceProvider _services;
+
+        public ModuleFormFactory(IServiceProvider services)
+        {
+            _services = services;
+        }
+
+        public Form Create(AppModule module)
+        {
+            switch (module)
+            {
+                case AppModule.Dashboard:
+                    return _services.GetRequiredService<DashboardForm>();
+                default:
+                    var placeholder = _services.GetRequiredService<ModulePlaceholderForm>();
+                    placeholder.Configure(ModuleCatalog.Get(module));
+                    return placeholder;
+            }
+        }
+    }
+}

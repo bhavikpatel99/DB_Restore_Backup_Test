@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Unit tests (NUnit) for the Common, Data and Business layers. Run from Visual Studio Test Explorer. -->
+  <PropertyGroup>
+    <RootNamespace>DatabaseBackupRestoreTool.Tests</RootNamespace>
+    <AssemblyName>DatabaseBackupRestoreTool.Tests</AssemblyName>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="System.Configuration" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="NUnit" />
+    <PackageReference Include="NUnit3TestAdapter" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\DatabaseBackupRestoreTool.Common\DatabaseBackupRestoreTool.Common.csproj" />
+    <ProjectReference Include="..\..\src\DatabaseBackupRestoreTool.Data\DatabaseBackupRestoreTool.Data.csproj" />
+    <ProjectReference Include="..\..\src\DatabaseBackupRestoreTool.Business\DatabaseBackupRestoreTool.Business.csproj" />
+  </ItemGroup>
+</Project>

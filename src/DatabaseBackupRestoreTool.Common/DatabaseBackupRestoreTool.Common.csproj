@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Common layer: cross-cutting helpers, constants, logging, security and configuration.
+       Has no dependency on any other project in the solution. -->
+  <PropertyGroup>
+    <OutputType>Library</OutputType>
+    <RootNamespace>DatabaseBackupRestoreTool.Common</RootNamespace>
+    <AssemblyName>DatabaseBackupRestoreTool.Common</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="System.Configuration" />
+    <Reference Include="System.Security" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
+    <PackageReference Include="Serilog" />
+    <PackageReference Include="Serilog.Sinks.File" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="DatabaseBackupRestoreTool.Tests" />
+  </ItemGroup>
+</Project>

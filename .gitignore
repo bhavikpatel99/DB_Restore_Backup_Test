@@ -256,6 +256,8 @@ Generated_Code/
 # because we have git ;-)
 _UpgradeReport_Files/
 Backup*/
+# ...but keep the application's own source folders whose names start with "Backup".
+!src/**/BackupRestore/
 UpgradeLog*.XML
 UpgradeLog*.htm
 ServiceFabricBackup/

@@ -1,0 +1,53 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- UI layer: Windows Forms desktop application (.NET Framework 4.8). Composition root of the solution. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <RootNamespace>DatabaseBackupRestoreTool.UI</RootNamespace>
+    <AssemblyName>DatabaseBackupRestoreTool</AssemblyName>
+    <StartupObject>DatabaseBackupRestoreTool.UI.Program</StartupObject>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Resources\AppIcon.ico</ApplicationIcon>
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <Prefer32Bit>false</Prefer32Bit>
+    <AutoGenerateBindingRedirects>true</AutoGenerateBindingRedirects>
+    <GenerateBindingRedirectsOutputType>true</GenerateBindingRedirectsOutputType>
+    <!-- Enables the Windows Forms designer in Visual Studio. Only evaluated on Windows, where the
+         Windows Desktop SDK is available; elsewhere the assemblies are referenced explicitly below. -->
+    <UseWindowsForms Condition="'$(OS)' == 'Windows_NT'">true</UseWindowsForms>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(OS)' != 'Windows_NT'">
+    <Reference Include="System.Windows.Forms" />
+    <Reference Include="System.Drawing" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\DatabaseBackupRestoreTool.Common\DatabaseBackupRestoreTool.Common.csproj" />
+    <ProjectReference Include="..\DatabaseBackupRestoreTool.Data\DatabaseBackupRestoreTool.Data.csproj" />
+    <ProjectReference Include="..\DatabaseBackupRestoreTool.Business\DatabaseBackupRestoreTool.Business.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Embedded so the window and sidebar can load a crisp, DPI-appropriate icon size at run time. -->
+    <EmbeddedResource Include="Resources\AppIcon.ico" LogicalName="DatabaseBackupRestoreTool.UI.Resources.AppIcon.ico" />
+  </ItemGroup>
+
+  <!-- Designer metadata so Visual Studio opens these files in the Windows Forms designer. -->
+  <ItemGroup>
+    <Compile Update="Forms\MainForm.cs" SubType="Form" />
+    <Compile Update="Forms\MainForm.Designer.cs" DependentUpon="MainForm.cs" />
+    <Compile Update="Forms\DashboardForm.cs" SubType="Form" />
+    <Compile Update="Forms\DashboardForm.Designer.cs" DependentUpon="DashboardForm.cs" />
+    <Compile Update="Forms\ModulePlaceholderForm.cs" SubType="Form" />
+    <Compile Update="Forms\ModulePlaceholderForm.Designer.cs" DependentUpon="ModulePlaceholderForm.cs" />
+    <Compile Update="Controls\*.cs" SubType="Component" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="DatabaseBackupRestoreTool.Tests" />
+  </ItemGroup>
+</Project>
