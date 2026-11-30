@@ -14,11 +14,15 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.Data.SqlClient" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
+    <PackageReference Include="System.Text.Json" />
   </ItemGroup>
 
   <ItemGroup>
-    <!-- Folders reserved for later phases (Phase 3: GitHub, Phases 6-7: BackupRestore). -->
-    <Folder Include="GitHub\" />
+    <Reference Include="System.Net.Http" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Folder reserved for later phases (Phases 6-7: BackupRestore). -->
     <Folder Include="BackupRestore\" />
   </ItemGroup>
 

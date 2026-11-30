@@ -19,6 +19,8 @@ namespace DatabaseBackupRestoreTool.Business.DependencyInjection
             services.AddSingleton<IProductionDetector, ProductionDetector>();
             services.AddSingleton<IActiveConnectionContext, ActiveConnectionContext>();
             services.AddSingleton<IConnectionService, ConnectionService>();
+            services.AddSingleton<IActiveRepositoryContext, ActiveRepositoryContext>();
+            services.AddSingleton<IRepositoryService, RepositoryService>();
             return services;
         }
     }

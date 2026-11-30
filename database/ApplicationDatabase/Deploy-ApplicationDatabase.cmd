@@ -16,6 +16,7 @@ echo Deploying application database to %SERVER% ...
 sqlcmd -S "%SERVER%" -E -b -I -d master -i "%HERE%000_CreateDatabase.sql" || goto :failed
 sqlcmd -S "%SERVER%" -E -b -I -d master -i "%HERE%001_Phase1_CoreSchema.sql" || goto :failed
 sqlcmd -S "%SERVER%" -E -b -I -d master -i "%HERE%002_Phase2_ConnectionProfiles.sql" || goto :failed
+sqlcmd -S "%SERVER%" -E -b -I -d master -i "%HERE%003_Phase3_RepositoryProfiles.sql" || goto :failed
 
 echo.
 echo Application database deployed successfully.

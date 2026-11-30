@@ -11,10 +11,12 @@ A Windows Forms desktop application (C#, .NET Framework 4.8) for developers and 
 7. test database objects
 8. produce execution reports (PDF, Excel, CSV, TXT)
 
-> **Status: Phase 2 of 10 delivered.**
+> **Status: Phase 3 of 10 delivered.**
 > - Phase 1: architecture, infrastructure, dashboard.
 > - Phase 2: SQL Server connections. Test Connection, Make Connection, saved profiles with
 >   DPAPI-protected passwords, switching between profiles, production detection.
+> - Phase 3: GitHub repository, branch and script-folder selection, with private repository support,
+>   a folder tree with `.sql` counts, commit SHA and refresh.
 >
 > The other modules show placeholder pages until their phase is delivered.
 
@@ -45,3 +47,4 @@ A Windows Forms desktop application (C#, .NET Framework 4.8) for developers and 
 - [Installation and configuration](docs/Installation-and-Configuration.md)
 - [Phase 1 delivery notes](docs/Phase-1-Delivery.md): files, packages, SQL, testing instructions, validation checklist
 - [Phase 2 delivery notes](docs/Phase-2-Delivery.md): database connection module
+- [Phase 3 delivery notes](docs/Phase-3-Delivery.md): GitHub repository and branch selection
