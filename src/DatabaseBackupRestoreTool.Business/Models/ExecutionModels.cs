@@ -95,6 +95,21 @@ namespace DatabaseBackupRestoreTool.Business.Models
         /// <summary>Results can be saved to the application database (and earlier runs were checked).</summary>
         public bool HistoryAvailable { get; set; }
 
+        /// <summary>A full, copy-only backup can be taken before the scripts run.</summary>
+        public bool BackupAvailable { get; set; }
+
+        /// <summary>Why no backup can be taken before the scripts run.</summary>
+        public string BackupUnavailableReason { get; set; }
+
+        /// <summary>Folder on the SQL Server computer for the backup before execution.</summary>
+        public string BackupFolder { get; set; }
+
+        /// <summary>Example file name, for example RecruitmentDB_20261129_131500_PreExecution.bak.</summary>
+        public string BackupFileName { get; set; }
+
+        /// <summary>Pre-tick the backup: the user's preference, or always for production.</summary>
+        public bool BackupRecommended { get; set; }
+
         public bool RequiresAcknowledgement => Warnings.Any(w => w.Level == ExecutionWarningLevel.Attention);
 
         /// <summary>For a production database the user must type the database name.</summary>
@@ -115,6 +130,9 @@ namespace DatabaseBackupRestoreTool.Business.Models
 
         /// <summary>Skip scripts whose exact content already ran successfully on this database.</summary>
         public bool SkipPreviouslyExecuted { get; set; } = true;
+
+        /// <summary>Take a full, copy-only, verified backup before the first script; no script runs if it fails.</summary>
+        public bool CreateBackup { get; set; }
     }
 
     /// <summary>Live result of one script.</summary>
@@ -200,6 +218,9 @@ namespace DatabaseBackupRestoreTool.Business.Models
 
         /// <summary>The session and its results were saved to the application database.</summary>
         public bool HistorySaved { get; set; }
+
+        /// <summary>The backup before execution, when one was requested.</summary>
+        public BackupResult Backup { get; set; }
 
         public string HistoryError { get; set; }
         public string Message { get; set; }

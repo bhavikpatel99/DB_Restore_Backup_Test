@@ -204,26 +204,33 @@ BEGIN
     IF EXISTS (SELECT 1 FROM dbo.ExecutionSession WHERE ExecutionSessionId = @ExecutionSessionId)
         THROW 50402, N'An execution session with this id already exists.', 1;
 
-    BEGIN TRANSACTION;
+    BEGIN TRY
+        BEGIN TRANSACTION;
 
-    UPDATE dbo.ExecutionSession
-    SET OverallStatus = N'Interrupted',
-        StatusMessage = N'The application ended before the session completed.',
-        CompletedUtc  = @StartedUtc
-    WHERE OverallStatus = N'Running'
-      AND ExecutedBy = @ExecutedBy
-      AND MachineName = @MachineName;
+        UPDATE dbo.ExecutionSession
+        SET OverallStatus = N'Interrupted',
+            StatusMessage = N'The application ended before the session completed.',
+            CompletedUtc  = @StartedUtc
+        WHERE OverallStatus = N'Running'
+          AND ExecutedBy = @ExecutedBy
+          AND MachineName = @MachineName;
 
-    INSERT INTO dbo.ExecutionSession
-        (ExecutionSessionId, ServerName, DataSource, DatabaseName, ConnectionProfileName, IsProduction, Environment,
-         RepositoryFullName, BranchName, CommitSha, ScriptFolderPath, LocalFolder, RunMode, FailurePolicy, TransactionMode,
-         CommandTimeoutSeconds, TotalScripts, OverallStatus, ExecutedBy, MachineName, AppVersion, StartedUtc)
-    VALUES
-        (@ExecutionSessionId, @ServerName, ISNULL(@DataSource, @ServerName), @DatabaseName, @ConnectionProfileName, @IsProduction, @Environment,
-         @RepositoryFullName, @BranchName, @CommitSha, @ScriptFolderPath, @LocalFolder, @RunMode, @FailurePolicy, @TransactionMode,
-         @CommandTimeoutSeconds, @TotalScripts, N'Running', @ExecutedBy, @MachineName, @AppVersion, @StartedUtc);
+        INSERT INTO dbo.ExecutionSession
+            (ExecutionSessionId, ServerName, DataSource, DatabaseName, ConnectionProfileName, IsProduction, Environment,
+             RepositoryFullName, BranchName, CommitSha, ScriptFolderPath, LocalFolder, RunMode, FailurePolicy, TransactionMode,
+             CommandTimeoutSeconds, TotalScripts, OverallStatus, ExecutedBy, MachineName, AppVersion, StartedUtc)
+        VALUES
+            (@ExecutionSessionId, @ServerName, ISNULL(@DataSource, @ServerName), @DatabaseName, @ConnectionProfileName, @IsProduction, @Environment,
+             @RepositoryFullName, @BranchName, @CommitSha, @ScriptFolderPath, @LocalFolder, @RunMode, @FailurePolicy, @TransactionMode,
+             @CommandTimeoutSeconds, @TotalScripts, N'Running', @ExecutedBy, @MachineName, @AppVersion, @StartedUtc);
 
-    COMMIT TRANSACTION;
+        COMMIT TRANSACTION;
+    END TRY
+    BEGIN CATCH
+        IF @@TRANCOUNT > 0
+            ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH;
 END
 GO
 

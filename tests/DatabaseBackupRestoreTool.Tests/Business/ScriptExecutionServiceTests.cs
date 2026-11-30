@@ -62,7 +62,7 @@ namespace DatabaseBackupRestoreTool.Tests.Business
             {
                 Settings = new ConnectionSettings { ProfileName = "Test profile", ServerName = "SQL01", DatabaseName = "TargetDb", AuthenticationType = auth, UserName = auth == SqlAuthenticationType.SqlServer ? "app" : null, Environment = environment },
                 ProtectedPassword = password == null ? null : _protector.Protect(password),
-                ServerInfo = new ServerConnectionInfo { ServerName = "SQL01", DatabaseName = "TargetDb", ProductVersion = "16.0.4135.4" },
+                ServerInfo = new ServerConnectionInfo { ServerName = "SQL01", DatabaseName = "TargetDb", ProductVersion = "16.0.4135.4", CanBackupDatabase = true },
                 Production = new ProductionAssessment { DeclaredProduction = production }
             });
         }
@@ -500,6 +500,92 @@ namespace DatabaseBackupRestoreTool.Tests.Business
             Assert.That(result.OverallStatus, Is.EqualTo(ExecutionOverallStatus.Failed));
             Assert.That(result.Log.All(l => !l.Message.Contains("S3cret")), Is.True);
             Assert.That(_audit.Entries.All(e => !e.Contains("S3cret")), Is.True);
+        }
+
+        // ------------------------------------------------------------------ backup before execution
+
+        private ScriptExecutionService WithBackup(FakeBackupOperations operations, FakeUserPreferences preferences = null)
+        {
+            var backup = new BackupService(_connection, operations, new FakeBackupHistory(), _appDatabase, preferences ?? new FakeUserPreferences(), _session, _audit,
+                new FakeCurrentUser(), new SystemClock(), new NullLogger());
+            return new ScriptExecutionService(_connection, _workspace, new LocalScriptStore(), new SqlScriptAnalyzer(), _executor, _history, _appDatabase,
+                _session, _audit, new FakeCurrentUser(), new SystemClock(), new NullLogger(), null, backup);
+        }
+
+        [Test]
+        public void The_review_offers_a_backup_and_recommends_it_for_production()
+        {
+            ExecutionPlan withoutService = Prepare();
+            Assert.That(withoutService.BackupAvailable, Is.False);
+
+            var preferences = new FakeUserPreferences();
+            _service = WithBackup(new FakeBackupOperations(), preferences);
+            ExecutionPlan plan = Prepare();
+            Assert.That(plan.BackupAvailable, Is.True);
+            Assert.That(plan.BackupFolder, Is.EqualTo(@"D:\Backups"));
+            Assert.That(plan.BackupFileName, Does.Match(@"^TargetDb_\d{8}_\d{6}_PreExecution\.bak$"));
+            Assert.That(plan.BackupRecommended, Is.False);
+            Assert.That(plan.Warnings.Single(w => w.Title == "No backup was taken in this session").Detail, Does.Contain("Back up the database before executing"));
+
+            preferences.Current.BackupBeforeExecution = true;
+            Assert.That(Prepare().BackupRecommended, Is.True);
+            preferences.Current.BackupBeforeExecution = false;
+            Connect(DatabaseEnvironment.Production, production: true);
+            Assert.That(Prepare().BackupRecommended, Is.True, "always recommended for production");
+
+            _connection.Current.ServerInfo.CanBackupDatabase = false;
+            ExecutionPlan denied = Prepare();
+            Assert.That(denied.BackupAvailable, Is.False);
+            Assert.That(denied.BackupUnavailableReason, Does.Contain("BACKUP DATABASE permission"));
+            Assert.That(Execute(denied, new ExecutionConfirmation { WarningsAcknowledged = true, TypedConfirmation = "TargetDb", CreateBackup = true }).Message,
+                Does.Contain("not possible"));
+        }
+
+        [Test]
+        public void The_backup_runs_before_the_first_script_and_is_recorded_with_the_session()
+        {
+            var operations = new FakeBackupOperations();
+            _service = WithBackup(operations);
+            _executor.Behavior = (sql, c, t) =>
+            {
+                operations.Events.Add("SCRIPT");
+                return FakeSqlExecutor.Success();
+            };
+
+            ExecutionSessionResult result = Execute(Prepare(), new ExecutionConfirmation { WarningsAcknowledged = true, CreateBackup = true });
+
+            Assert.That(result.OverallStatus, Is.EqualTo(ExecutionOverallStatus.Success));
+            Assert.That(operations.Events.First(), Does.StartWith(@"BACKUP D:\Backups\TargetDb_"));
+            Assert.That(operations.Events[1], Does.StartWith("VERIFY"));
+            Assert.That(operations.Events.Skip(2), Is.All.EqualTo("SCRIPT"));
+            Assert.That(operations.Commands.Single().CopyOnly, Is.True);
+            Assert.That(result.Backup.Succeeded, Is.True);
+            ExecutionSessionRecord completed = _history.Completed.Single();
+            Assert.That(completed.BackupStatus, Is.EqualTo("Succeeded"));
+            Assert.That(completed.BackupFile, Is.EqualTo(result.Backup.FilePath));
+            Assert.That(result.Log.Any(l => l.Message.StartsWith("Backup before execution completed", StringComparison.Ordinal)), Is.True);
+            Assert.That(_session.GetSnapshot().BackupOutcome, Is.EqualTo(OperationOutcome.Succeeded));
+        }
+
+        [Test]
+        public void No_script_runs_when_the_backup_fails_or_cannot_be_verified()
+        {
+            var operations = new FakeBackupOperations { BackupBehavior = c => FakeBackupOperations.Error(3201, "Cannot open backup device. Operating system error 5(Access is denied.).") };
+            _service = WithBackup(operations);
+
+            ExecutionSessionResult failed = Execute(Prepare(), new ExecutionConfirmation { WarningsAcknowledged = true, CreateBackup = true });
+
+            Assert.That(failed.OverallStatus, Is.EqualTo(ExecutionOverallStatus.Failed));
+            Assert.That(failed.Scripts.All(s => s.Status == ScriptExecutionStatus.Skipped && s.SkipReason.Contains("backup before execution")), Is.True);
+            Assert.That(_executor.Batches, Is.Empty);
+            Assert.That(_history.Completed.Single().BackupStatus, Is.EqualTo("Failed"));
+            Assert.That(failed.Log.Any(l => l.Level == ExecutionLogLevel.Error && l.Message.Contains("write permission") && l.Message.EndsWith("No script was executed.", StringComparison.Ordinal)), Is.True);
+
+            operations.BackupBehavior = null;
+            operations.VerifyBehavior = () => FakeBackupOperations.Error(3241, "The media family is incorrectly formed.");
+            ExecutionSessionResult unverified = Execute(Prepare(), new ExecutionConfirmation { WarningsAcknowledged = true, CreateBackup = true });
+            Assert.That(unverified.OverallStatus, Is.EqualTo(ExecutionOverallStatus.Failed));
+            Assert.That(_executor.Batches, Is.Empty);
         }
 
         private sealed class ListProgress : IProgress<ExecutionProgress>

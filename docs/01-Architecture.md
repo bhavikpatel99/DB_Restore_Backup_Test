@@ -89,7 +89,7 @@ DatabaseBackupRestoreTool.sln
 │   │   ├── Models/                    WorkflowStepId, status enums, AppDatabaseStatus, AuditEntry
 │   │   └── Security/                  ISecretProtector, DpapiSecretProtector, ICurrentUserService
 │   ├── DatabaseBackupRestoreTool.Data/
-│   │   ├── BackupRestore/             (Phases 6-7) BACKUP/RESTORE command builders and executors
+│   │   ├── BackupRestore/             BACKUP (Phase 6) / RESTORE (Phase 7) commands, server checks, msdb history
 │   │   ├── DependencyInjection/       AddDataServices()
 │   │   ├── GitHub/                    IGitRepositoryProvider, GitHub REST client, provider factory
 │   │   ├── Repositories/              application-database repositories (stored procedures)
@@ -210,7 +210,7 @@ erDiagram
 | `ExecutionSession` | 5 ✅ | ExecutionSessionId (GUID), Server/Database, IsProduction, Repository, Branch, CommitSha, Mode (RunSelected/RunAll), FailurePolicy, TransactionMode, Totals, OverallStatus, BackupHistoryId, ExecutedBy, Started/CompletedUtc |
 | `ScriptExecution` | 5 ✅ | Sequence, ScriptName, RelativePath, LocalPath, FileSha256, GitBlobSha, LocalState, Status, Started/Completed, DurationMs, BatchCount, BatchesExecuted, RowsAffected, ErrorNumber/Severity/State/Line/BatchNumber/Procedure/Message, TransactionOutcome, SkipReason. Per-batch rows were not needed: the failing batch and line are on the script row, every batch is in the log |
 | `ExecutionLogEntry` | 5 ✅ | ExecutionSessionId, ScriptExecutionId, TimestampUtc, Level, Message |
-| `BackupHistory` | 6 | Database, BackupType, FilePath, Started/CompletedUtc, SizeBytes, Checksum, IsVerified, Status, ExecutionSessionId, Error |
+| `BackupHistory` | 6 ✅ | ServerName, DatabaseName, BackupType (Full/Differential/Log), IsCopyOnly, Purpose (Manual/PreExecution), FilePath (on the SQL Server computer), IsCompressed, HasChecksum, Status, Started/CompletedUtc, DurationMs, BackupSize/CompressedSize, BackupSetPosition, First/LastLsn, VerificationStatus/Message, ErrorNumber/Message, ExecutionSessionId (FK), ExecutedBy, MachineName |
 | `RestoreHistory` | 7 | Source file/backup, TargetDatabase, ReplaceExisting, AuthorizedBy, Status, VerificationResult, Error |
 | `TestRun` / `TestCaseResult` | 8 | Target database, totals, status · TestName, TestType, ObjectName, Expected, Actual, Status, Duration, Error |
 | `AppRole` / `AppUserRole` | 10 | Viewer, Developer, DBA, Administrator ↔ Windows accounts or groups |
@@ -221,6 +221,8 @@ Phase 2 stored procedures: `usp_ConnectionProfile_List`, `_Get`, `_Save`, `_Dele
 Phase 3 stored procedures: `usp_RepositoryProfile_List`, `_Get`, `_Save`, `_Delete`, `_MarkRefreshed`.
 Phase 5 stored procedures: `usp_ExecutionSession_Start`, `_Complete`, `_Get`, `usp_ScriptExecution_Save`, `_FindPrevious`,
 `usp_ExecutionLog_Append` (table types `dbo.ExecutionLogEntryList`, `dbo.Sha256List`).
+Phase 6 stored procedures: `usp_BackupHistory_Start`, `_Complete`, `_List`. The server's own backup history (msdb) is
+read directly with parameterised queries.
 
 ---
 
@@ -335,7 +337,8 @@ Planned execution sequence (Phase 5):
 1. Confirm the target (server, database, repository, branch, commit, script count).
 2. Production check: block or require typed confirmation.
 3. Optional automatic pre-execution backup (`<Db>_<yyyyMMdd_HHmmss>_PreExecution.bak`); abort
-   if it fails. *(Phase 6 adds this step; Phase 5 shows a "no backup" warning instead.)*
+   if it fails. *(Delivered in Phase 6: "Back up the database before executing" in the review; full, copy-only,
+   checksum, verified; pre-ticked for production or when the user chose it on the Database Backup page.)*
 4. Run scripts in deterministic order. Each script is split into batches. Each batch is recorded
    with its duration, rows affected and errors.
 5. Apply the failure policy (Stop on First Failure / Continue on Failure). Cancel is honoured
@@ -353,8 +356,8 @@ Planned execution sequence (Phase 5):
 | 2 | SQL Server connection configuration, Test Connection, saved profiles (DPAPI) | Delivered |
 | 3 | GitHub repository and branch selection | Delivered |
 | 4 | SQL script download and local folder management | Delivered |
-| 5 | Script execution engine: Run Selected / Run All | **Delivered (this phase)** |
-| 6 | Database backup | Planned |
+| 5 | Script execution engine: Run Selected / Run All | Delivered |
+| 6 | Database backup | **Delivered (this phase)** |
 | 7 | Database restore | Planned |
 | 8 | SQL script testing module | Planned |
 | 9 | Execution logs, history and report exports | Planned |

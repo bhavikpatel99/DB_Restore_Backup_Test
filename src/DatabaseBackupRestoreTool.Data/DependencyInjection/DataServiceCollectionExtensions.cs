@@ -1,6 +1,8 @@
 using Microsoft.Extensions.DependencyInjection;
+using DatabaseBackupRestoreTool.Data.BackupRestore;
 using DatabaseBackupRestoreTool.Data.GitHub;
 using DatabaseBackupRestoreTool.Data.LocalScripts;
+using DatabaseBackupRestoreTool.Data.Preferences;
 using DatabaseBackupRestoreTool.Data.Repositories;
 using DatabaseBackupRestoreTool.Data.SqlServer;
 
@@ -24,6 +26,9 @@ namespace DatabaseBackupRestoreTool.Data.DependencyInjection
             services.AddSingleton<ISqlScriptAnalyzer, SqlScriptAnalyzer>();
             services.AddSingleton<ISqlScriptExecutor, SqlScriptExecutor>();
             services.AddSingleton<IExecutionHistoryRepository, ExecutionHistoryRepository>();
+            services.AddSingleton<ISqlBackupOperations, SqlBackupOperations>();
+            services.AddSingleton<IBackupHistoryRepository, BackupHistoryRepository>();
+            services.AddSingleton<IUserPreferencesStore, UserPreferencesStore>();
             return services;
         }
     }

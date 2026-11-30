@@ -90,6 +90,12 @@ namespace DatabaseBackupRestoreTool.UI.Forms
 
             chkSkipPrevious.Visible = plan.PreviouslyExecutedCount > 0;
             chkSkipPrevious.Text = string.Format(CultureInfo.CurrentCulture, "&Skip the {0} script(s) that already ran successfully on this database", plan.PreviouslyExecutedCount);
+            chkBackup.Enabled = plan.BackupAvailable;
+            chkBackup.Checked = plan.BackupAvailable && plan.BackupRecommended;
+            lblBackupInfo.Text = plan.BackupAvailable
+                ? "To " + plan.BackupFolder + " on the SQL Server computer, for example " + plan.BackupFileName + ". If the backup fails, no script runs."
+                : "Not available: " + plan.BackupUnavailableReason + ".";
+            lblBackupInfo.ForeColor = plan.BackupAvailable ? AppTheme.TextSecondary : AppTheme.TextMuted;
             chkAcknowledge.Visible = plan.RequiresAcknowledgement;
             chkAcknowledge.Checked = false;
             pnlProduction.Visible = plan.IsProduction;
@@ -151,7 +157,7 @@ namespace DatabaseBackupRestoreTool.UI.Forms
             int count = ScriptsToRun();
             bool acknowledged = !_plan.RequiresAcknowledgement || chkAcknowledge.Checked;
             bool typed = !_plan.IsProduction || string.Equals(txtConfirm.Text.Trim(), _plan.DatabaseName, StringComparison.OrdinalIgnoreCase);
-            btnExecute.Text = count == 0 ? "Nothing to execute" : string.Format(CultureInfo.CurrentCulture, "&Execute {0} script(s)", count);
+            btnExecute.Text = count == 0 ? "Nothing to execute" : string.Format(CultureInfo.CurrentCulture, chkBackup.Checked ? "&Back up and execute {0}" : "&Execute {0} script(s)", count);
             btnExecute.Enabled = count > 0 && acknowledged && typed;
         }
 
@@ -172,7 +178,8 @@ namespace DatabaseBackupRestoreTool.UI.Forms
             {
                 WarningsAcknowledged = !_plan.RequiresAcknowledgement || chkAcknowledge.Checked,
                 TypedConfirmation = txtConfirm.Text.Trim(),
-                SkipPreviouslyExecuted = chkSkipPrevious.Checked
+                SkipPreviouslyExecuted = chkSkipPrevious.Checked,
+                CreateBackup = chkBackup.Enabled && chkBackup.Checked
             };
             DialogResult = DialogResult.OK;
             Close();

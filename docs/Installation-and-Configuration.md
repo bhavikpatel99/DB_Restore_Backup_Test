@@ -47,10 +47,10 @@ Deploy-ApplicationDatabase.cmd SQL01\INSTANCE
 
 The scripts are idempotent and safe to run again. They create or upgrade the
 `DatabaseBackupRestoreTool` database, the tables, the stored procedures and the `DbToolApplication`
-role, and record the schema version (currently 4).
+role, and record the schema version (currently 5).
 
 Alternatively, execute the numbered scripts in SSMS in order: `000_CreateDatabase.sql`,
-`001_Phase1_CoreSchema.sql`, `002_Phase2_ConnectionProfiles.sql`, `003_Phase3_RepositoryProfiles.sql`, `004_Phase5_ExecutionHistory.sql`. When you upgrade, run the scripts
+`001_Phase1_CoreSchema.sql`, `002_Phase2_ConnectionProfiles.sql`, `003_Phase3_RepositoryProfiles.sql`, `004_Phase5_ExecutionHistory.sql`, `005_Phase6_BackupHistory.sql`. When you upgrade, run the scripts
 you haven't applied yet. Re-running all of them is also safe.
 
 ### Grant access (shared server)
@@ -103,6 +103,23 @@ Connection profiles are stored in the application database per Windows user. Sav
 encrypted with Windows DPAPI for that user. On another computer, or as another user, the password
 must be entered again. The database rejects any password value that is not DPAPI-protected.
 
+### Backups (target servers)
+- **Backup files are written by the SQL Server service**, not by this application. The folder is a
+  folder **on the SQL Server computer** (for example `D:\Backups`, a share such as
+  `\\fileserver\backups`, or `/var/opt/mssql/backup` on Linux). The SQL Server service account
+  (for example `NT Service\MSSQLSERVER`) needs Modify permission on it. For a network share, use a
+  domain account or the computer account of the SQL Server.
+- Permissions of the login:
+  - Backups need **BACKUP DATABASE** / **BACKUP LOG** (`db_backupoperator`, `db_owner` or `sysadmin`).
+  - Verification (`RESTORE VERIFYONLY`) needs **CREATE DATABASE**. Without it, backups are reported as
+    "not verified".
+  - Optional: **VIEW SERVER STATE** shows the free space of the destination and the service account.
+  - Optional: reading `msdb` lists the server's backup history.
+- The page proposes the instance's default backup folder, then the last folder you used on that server
+  (kept per Windows user in `%LOCALAPPDATA%\DatabaseBackupTool\preferences.json`).
+- Existing files are never overwritten: each backup gets a new timestamped name, and a name that already
+  exists is refused.
+
 ### Executing scripts (target databases)
 - Scripts run with the login of the active connection (Database Connections). It needs the permissions
   the scripts require, for example `db_ddladmin` to create tables and procedures and `db_datawriter`
@@ -133,6 +150,7 @@ must be entered again. The database rejects any password value that is not DPAPI
 | `%LOCALAPPDATA%\DatabaseBackupTool\DatabaseScripts` | Scripts downloaded from Git (see below) |
 | `%LOCALAPPDATA%\DatabaseBackupTool\Logs` | Application logs (secrets masked) |
 | `%LOCALAPPDATA%\DatabaseBackupTool\Reports` | Exported reports (Phase 9) |
+| `%LOCALAPPDATA%\DatabaseBackupTool\preferences.json` | Your choices: backup folder per server, backup before SQL execution (no secrets) |
 | Application database | Profiles, execution history (sessions, script results, logs), audit trail |
 
 ### Downloaded scripts

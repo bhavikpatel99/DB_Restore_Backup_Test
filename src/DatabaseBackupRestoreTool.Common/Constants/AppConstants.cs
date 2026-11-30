@@ -22,7 +22,7 @@ namespace DatabaseBackupRestoreTool.Common.Constants
         public const string AppDatabaseConnectionStringName = "AppDatabase";
 
         /// <summary>Schema version this build of the application expects in the application database.</summary>
-        public const int ExpectedAppDatabaseSchemaVersion = 4;
+        public const int ExpectedAppDatabaseSchemaVersion = 5;
 
         /// <summary>Per-user, per-session mutex used to prevent two instances running the same scripts concurrently.</summary>
         public const string SingleInstanceMutexName = @"Local\DatabaseBackupRestoreTool.SingleInstance";
