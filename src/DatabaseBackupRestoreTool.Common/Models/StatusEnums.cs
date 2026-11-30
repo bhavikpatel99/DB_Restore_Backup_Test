@@ -25,7 +25,13 @@ namespace DatabaseBackupRestoreTool.Common.Models
         Cancelled,
 
         /// <summary>No eligible scripts were selected.</summary>
-        NoScripts
+        NoScripts,
+
+        /// <summary>The session is still executing (history only).</summary>
+        Running,
+
+        /// <summary>The application ended before the session completed (history only).</summary>
+        Interrupted
     }
 
     /// <summary>Generic outcome of a one-off operation such as a connection test or a backup.</summary>

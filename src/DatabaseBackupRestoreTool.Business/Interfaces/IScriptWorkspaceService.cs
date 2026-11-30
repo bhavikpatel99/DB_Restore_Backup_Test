@@ -41,5 +41,11 @@ namespace DatabaseBackupRestoreTool.Business.Interfaces
 
         /// <summary>Sets the selected scripts (only scripts present locally can be selected); returns the effective selection.</summary>
         IReadOnlyList<string> SetSelection(IEnumerable<string> relativePaths);
+
+        /// <summary>
+        /// Stores the execution order (relative paths, first = executed first) in the manifest of the local folder
+        /// and rescans. Null restores the natural order. Requires downloaded scripts.
+        /// </summary>
+        Task<OperationResult<ScriptWorkspace>> SetExecutionOrderAsync(IReadOnlyList<string> orderedPaths, CancellationToken cancellationToken);
     }
 }

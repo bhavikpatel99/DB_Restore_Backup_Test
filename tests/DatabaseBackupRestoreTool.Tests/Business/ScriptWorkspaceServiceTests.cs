@@ -335,6 +335,43 @@ namespace DatabaseBackupRestoreTool.Tests.Business
         }
 
         [Test]
+        public void Execution_order_can_be_changed_is_saved_with_the_scripts_and_reset()
+        {
+            Assert.That(_service.SetExecutionOrderAsync(new[] { "10_Seed.sql" }, CancellationToken.None).GetAwaiter().GetResult().Succeeded, Is.False, "nothing downloaded yet");
+            Download();
+
+            var changed = _service.SetExecutionOrderAsync(new[] { "procs/1_Proc.sql", "2_Tables.sql", "10_Seed.sql" }, CancellationToken.None).GetAwaiter().GetResult();
+
+            Assert.That(changed.Succeeded, Is.True, changed.Message);
+            Assert.That(changed.Value.HasCustomOrder, Is.True);
+            Assert.That(changed.Value.Files.Select(f => f.RelativePath), Is.EqualTo(new[] { "procs/1_Proc.sql", "2_Tables.sql", "10_Seed.sql" }));
+            Assert.That(changed.Value.Files.Select(f => f.Order), Is.EqualTo(new[] { 1, 2, 3 }));
+            string problem;
+            Assert.That(new LocalScriptStore().ReadManifest(_service.GetLocalRoot(), out problem).ExecutionOrder, Is.EqualTo(new[] { "procs/1_Proc.sql", "2_Tables.sql", "10_Seed.sql" }));
+
+            _git.AddFile(Folder + "/05_New.sql", "SELECT 5;");
+            Activate("main", Folder);
+            Download();
+            Assert.That(_service.Current.Files.Select(f => f.RelativePath), Is.EqualTo(new[] { "procs/1_Proc.sql", "2_Tables.sql", "10_Seed.sql", "05_New.sql" }),
+                "the order survives downloads; new scripts follow in natural order");
+            Assert.That(_service.SetSelection(new[] { "2_Tables.sql", "procs/1_Proc.sql" }), Is.EqualTo(new[] { "procs/1_Proc.sql", "2_Tables.sql" }), "the selection follows the execution order");
+
+            var reset = _service.SetExecutionOrderAsync(null, CancellationToken.None).GetAwaiter().GetResult();
+            Assert.That(reset.Value.HasCustomOrder, Is.False);
+            Assert.That(reset.Value.Files.Select(f => f.RelativePath), Is.EqualTo(new[] { "2_Tables.sql", "05_New.sql", "10_Seed.sql", "procs/1_Proc.sql" }));
+        }
+
+        [Test]
+        public void Choosing_the_natural_order_stores_no_custom_order()
+        {
+            Download();
+
+            var result = _service.SetExecutionOrderAsync(new[] { "2_Tables.sql", "10_Seed.sql", "procs/1_Proc.sql" }, CancellationToken.None).GetAwaiter().GetResult();
+
+            Assert.That(result.Value.HasCustomOrder, Is.False);
+        }
+
+        [Test]
         public void Scan_without_an_active_repository_fails_cleanly()
         {
             _active.Clear();

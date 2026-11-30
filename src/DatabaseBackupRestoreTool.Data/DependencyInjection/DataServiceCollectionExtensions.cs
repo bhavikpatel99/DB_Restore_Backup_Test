@@ -21,6 +21,9 @@ namespace DatabaseBackupRestoreTool.Data.DependencyInjection
             services.AddSingleton<IGitRepositoryProvider, GitHubRepositoryProvider>();
             services.AddSingleton<IGitProviderFactory, GitProviderFactory>();
             services.AddSingleton<ILocalScriptStore, LocalScriptStore>();
+            services.AddSingleton<ISqlScriptAnalyzer, SqlScriptAnalyzer>();
+            services.AddSingleton<ISqlScriptExecutor, SqlScriptExecutor>();
+            services.AddSingleton<IExecutionHistoryRepository, ExecutionHistoryRepository>();
             return services;
         }
     }

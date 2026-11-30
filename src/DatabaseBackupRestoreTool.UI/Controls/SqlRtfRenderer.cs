@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Globalization;
 using System.Text;
+using DatabaseBackupRestoreTool.Business.Models;
+using DatabaseBackupRestoreTool.Common.Models;
 
 namespace DatabaseBackupRestoreTool.UI.Controls
 {
@@ -37,9 +39,10 @@ namespace DatabaseBackupRestoreTool.UI.Controls
         private static readonly Color BatchColor = Color.FromArgb(124, 58, 237);
         private static readonly Color TextColor = Color.FromArgb(15, 23, 42);
         private static readonly Color MutedColor = Color.FromArgb(100, 116, 139);
+        private static readonly Color WarningColor = Color.FromArgb(180, 83, 9);
 
         // Colour table indexes (1-based in RTF).
-        private const int CText = 1, CKeyword = 2, CComment = 3, CString = 4, CBatch = 5, CMuted = 6;
+        private const int CText = 1, CKeyword = 2, CComment = 3, CString = 4, CBatch = 5, CMuted = 6, CWarning = 7;
 
         public static string Sql(string text)
         {
@@ -92,6 +95,98 @@ namespace DatabaseBackupRestoreTool.UI.Controls
             }
 
             return End(rtf);
+        }
+
+        /// <summary>Execution log: errors red, warnings orange, server output (PRINT) purple, information dark.</summary>
+        public static string Log(IEnumerable<ExecutionLogRecord> entries)
+        {
+            var rtf = Begin();
+            rtf.Append(@"\fs16 ");
+            foreach (ExecutionLogRecord entry in entries)
+            {
+                int color = entry.Level == ExecutionLogLevel.Error ? CString
+                    : entry.Level == ExecutionLogLevel.Warning ? CWarning
+                    : entry.Level == ExecutionLogLevel.Output ? CBatch
+                    : CText;
+                rtf.Append(@"\cf").Append(CMuted).Append(' ');
+                Escape(rtf, entry.LoggedUtc.ToLocalTime().ToString("HH:mm:ss", CultureInfo.CurrentCulture) + "  ");
+                rtf.Append(@"\cf").Append(color).Append(' ');
+                if (entry.Level == ExecutionLogLevel.Error)
+                {
+                    rtf.Append(@"\b ");
+                }
+
+                string[] lines = (entry.Message ?? string.Empty).Replace("\r\n", "\n").Split('\n');
+                for (int i = 0; i < lines.Length; i++)
+                {
+                    Escape(rtf, (i == 0 ? FormatLogPrefix(entry) : "          ") + lines[i]);
+                    rtf.Append(@"\par").Append('\n');
+                }
+
+                if (entry.Level == ExecutionLogLevel.Error)
+                {
+                    rtf.Append(@"\b0 ");
+                }
+            }
+
+            return End(rtf);
+        }
+
+        /// <summary>Plain text of a log, as saved to a file.</summary>
+        public static string LogText(IEnumerable<ExecutionLogRecord> entries)
+        {
+            var text = new StringBuilder();
+            foreach (ExecutionLogRecord entry in entries)
+            {
+                text.Append(entry.LoggedUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss.fff", CultureInfo.InvariantCulture)).Append("  ")
+                    .Append(entry.Level.ToString().ToUpperInvariant().PadRight(11)).Append(' ')
+                    .Append(entry.ScriptSequence.HasValue ? "#" + entry.ScriptSequence.Value.ToString(CultureInfo.InvariantCulture) + "  " : string.Empty)
+                    .AppendLine((entry.Message ?? string.Empty).Replace("\r\n", "\n").Replace("\n", Environment.NewLine + "    "));
+            }
+
+            return text.ToString();
+        }
+
+        /// <summary>Warnings of an execution review: titles in bold (orange when they need attention), details below.</summary>
+        public static string Warnings(IEnumerable<ExecutionWarning> warnings)
+        {
+            var rtf = Begin();
+            rtf.Append(@"\f1\fs18 ");
+            bool any = false;
+            foreach (ExecutionWarning warning in warnings)
+            {
+                any = true;
+                rtf.Append(@"\li0\cf").Append(warning.Level == ExecutionWarningLevel.Attention ? CWarning : CText).Append(@"\b ");
+                Escape(rtf, (warning.Level == ExecutionWarningLevel.Attention ? "\u25B2 " : "\u2022 ") + warning.Title);
+                rtf.Append(@"\b0\cf").Append(CMuted).Append(@" \par").Append('\n');
+                foreach (string line in (warning.Detail ?? string.Empty).Replace("\r\n", "\n").Split('\n'))
+                {
+                    if (line.Length == 0)
+                    {
+                        continue;
+                    }
+
+                    Escape(rtf, "      " + line);
+                    rtf.Append(@"\par").Append('\n');
+                }
+
+                rtf.Append(@"\cf").Append(CText).Append(@"\fs8\par\fs18").Append('\n');
+            }
+
+            if (!any)
+            {
+                rtf.Append(@"\cf").Append(CComment).Append(' ');
+                Escape(rtf, "No warnings.");
+                rtf.Append(@"\par");
+            }
+
+            return End(rtf);
+        }
+
+        private static string FormatLogPrefix(ExecutionLogRecord entry)
+        {
+            string level = entry.Level == ExecutionLogLevel.Output ? "OUT " : entry.Level == ExecutionLogLevel.Information ? "INFO" : entry.Level == ExecutionLogLevel.Warning ? "WARN" : "ERR ";
+            return level + "  " + (entry.ScriptSequence.HasValue ? ("#" + entry.ScriptSequence.Value.ToString(CultureInfo.InvariantCulture)).PadRight(5) : "     ") + " ";
         }
 
         internal static bool IsBatchSeparator(string line)
@@ -202,9 +297,9 @@ namespace DatabaseBackupRestoreTool.UI.Controls
         private static StringBuilder Begin()
         {
             var rtf = new StringBuilder(4096);
-            rtf.Append(@"{\rtf1\ansi\deff0{\fonttbl{\f0\fmodern Consolas;}}");
+            rtf.Append(@"{\rtf1\ansi\deff0{\fonttbl{\f0\fmodern Consolas;}{\f1\fswiss Segoe UI;}}");
             rtf.Append(@"{\colortbl ;");
-            foreach (Color color in new[] { TextColor, KeywordColor, CommentColor, StringColor, BatchColor, MutedColor })
+            foreach (Color color in new[] { TextColor, KeywordColor, CommentColor, StringColor, BatchColor, MutedColor, WarningColor })
             {
                 rtf.AppendFormat(CultureInfo.InvariantCulture, @"\red{0}\green{1}\blue{2};", color.R, color.G, color.B);
             }

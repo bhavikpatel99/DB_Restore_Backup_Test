@@ -44,7 +44,7 @@ namespace DatabaseBackupRestoreTool.Business.Models
         /// <summary>Sub-folder within the script folder ("" for the folder itself).</summary>
         public string SubFolder => RelativePath.Contains("/") ? RelativePath.Substring(0, RelativePath.LastIndexOf('/')) : string.Empty;
 
-        /// <summary>1-based position in the deterministic (natural, case-insensitive) order.</summary>
+        /// <summary>1-based execution position: the natural order of the paths, or the order chosen by the user.</summary>
         public int Order { get; set; }
 
         /// <summary>Full repository path, or null when the file is not in the repository.</summary>
@@ -106,6 +106,9 @@ namespace DatabaseBackupRestoreTool.Business.Models
         public bool IsInSync => !ManifestMismatch && Files.All(f => f.State == ScriptSyncState.UpToDate || f.State == ScriptSyncState.LocalOnly);
 
         public string ManifestCommitSha => Manifest == null ? null : Manifest.CommitSha;
+
+        /// <summary>The user changed the execution order (stored in the manifest).</summary>
+        public bool HasCustomOrder { get; set; }
     }
 
     /// <summary>What a download would do; the user confirms anything that touches local changes.</summary>

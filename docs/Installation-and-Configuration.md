@@ -47,10 +47,10 @@ Deploy-ApplicationDatabase.cmd SQL01\INSTANCE
 
 The scripts are idempotent and safe to run again. They create or upgrade the
 `DatabaseBackupRestoreTool` database, the tables, the stored procedures and the `DbToolApplication`
-role, and record the schema version (currently 3).
+role, and record the schema version (currently 4).
 
 Alternatively, execute the numbered scripts in SSMS in order: `000_CreateDatabase.sql`,
-`001_Phase1_CoreSchema.sql`, `002_Phase2_ConnectionProfiles.sql`, `003_Phase3_RepositoryProfiles.sql`. When you upgrade, run the scripts
+`001_Phase1_CoreSchema.sql`, `002_Phase2_ConnectionProfiles.sql`, `003_Phase3_RepositoryProfiles.sql`, `004_Phase5_ExecutionHistory.sql`. When you upgrade, run the scripts
 you haven't applied yet. Re-running all of them is also safe.
 
 ### Grant access (shared server)
@@ -71,7 +71,7 @@ ALTER ROLE [DbToolApplication] ADD MEMBER [DOMAIN\DbToolUsers];
 | `ScriptsFolder` | `DatabaseScripts` | Downloaded scripts (`DatabaseScripts\Repository\Branch\…`). Relative paths resolve against `DataRootFolder` |
 | `LogsFolder` | `Logs` | Daily log files `app-YYYYMMDD.log` |
 | `ReportsFolder` | `Reports` | Exported reports |
-| `DefaultCommandTimeoutSeconds` | `300` | Script command timeout (1–86400) |
+| `DefaultCommandTimeoutSeconds` | `300` | Default command timeout per batch on the SQL Scripts page (1–86400); can be changed per run |
 | `ConnectionTimeoutSeconds` | `15` | Connection timeout (1–300) |
 | `LogRetentionDays` | `30` | Number of daily log files kept (1–3650) |
 | `MinimumLogLevel` | `Information` | `Verbose`, `Debug`, `Information`, `Warning`, `Error` or `Fatal` |
@@ -103,6 +103,18 @@ Connection profiles are stored in the application database per Windows user. Sav
 encrypted with Windows DPAPI for that user. On another computer, or as another user, the password
 must be entered again. The database rejects any password value that is not DPAPI-protected.
 
+### Executing scripts (target databases)
+- Scripts run with the login of the active connection (Database Connections). It needs the permissions
+  the scripts require, for example `db_ddladmin` to create tables and procedures and `db_datawriter`
+  for data changes. The tool adds no permissions of its own.
+- Each run takes an exclusive application lock (`sp_getapplock`, resource
+  `DatabaseBackupRestoreTool.ScriptExecution`) in the target database. A second run against the same
+  database, from any computer, is refused until the first one ends. No extra permission is required.
+- Every script gets its own, non-pooled connection, so `SET` options, temporary tables and `USE`
+  never carry over to the next script.
+- With the application database configured, every run is recorded in `dbo.ExecutionSession`,
+  `dbo.ScriptExecution` and `dbo.ExecutionLogEntry`. A run that cannot be recorded does not start.
+
 ### GitHub access
 - Public repositories work without a token (GitHub allows 60 anonymous requests per hour).
 - Private repositories need a personal access token:
@@ -121,7 +133,7 @@ must be entered again. The database rejects any password value that is not DPAPI
 | `%LOCALAPPDATA%\DatabaseBackupTool\DatabaseScripts` | Scripts downloaded from Git (see below) |
 | `%LOCALAPPDATA%\DatabaseBackupTool\Logs` | Application logs (secrets masked) |
 | `%LOCALAPPDATA%\DatabaseBackupTool\Reports` | Exported reports (Phase 9) |
-| Application database | Profiles, history, audit trail |
+| Application database | Profiles, execution history (sessions, script results, logs), audit trail |
 
 ### Downloaded scripts
 ```text

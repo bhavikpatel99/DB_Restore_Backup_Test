@@ -575,18 +575,84 @@ namespace DatabaseBackupRestoreTool.Business.Services
                 files.Add(info);
             }
 
-            int order = 1;
-            workspace.Files = files.OrderBy(f => f.RelativePath, NaturalStringComparer.Instance).ToList();
-            foreach (ScriptFileInfo file in workspace.Files)
-            {
-                file.Order = order++;
-            }
+            List<string> customOrder = manifest == null || workspace.ManifestMismatch ? null : manifest.ExecutionOrder;
+            workspace.Files = ApplyExecutionOrder(files, customOrder);
+            workspace.HasCustomOrder = customOrder != null && customOrder.Count > 0;
 
             workspace.Problems = problems;
             _logger.Information("Scanned {Folder}: {Total} script(s), {UpToDate} up to date, {NotDownloaded} not downloaded, {Changed} changed in repository, {Modified} modified locally, {Conflicts} conflicts",
                 root, workspace.Files.Count, workspace.Count(ScriptSyncState.UpToDate), workspace.Count(ScriptSyncState.NotDownloaded),
                 workspace.Count(ScriptSyncState.ChangedInRepository), workspace.Count(ScriptSyncState.ModifiedLocally), workspace.Count(ScriptSyncState.Conflict));
             return workspace;
+        }
+
+        /// <summary>
+        /// Natural order of the relative paths, unless the user chose an order: listed scripts first in that order,
+        /// then the others (for example scripts added to the repository later) in natural order.
+        /// </summary>
+        internal static List<ScriptFileInfo> ApplyExecutionOrder(IEnumerable<ScriptFileInfo> files, IList<string> customOrder)
+        {
+            List<ScriptFileInfo> natural = files.OrderBy(f => f.RelativePath, NaturalStringComparer.Instance).ToList();
+            List<ScriptFileInfo> ordered = natural;
+            if (customOrder != null && customOrder.Count > 0)
+            {
+                var rank = new Dictionary<string, int>(StringComparer.Ordinal);
+                foreach (string path in customOrder)
+                {
+                    if (path != null && !rank.ContainsKey(path))
+                    {
+                        rank[path] = rank.Count;
+                    }
+                }
+
+                ordered = natural
+                    .Select((file, index) => new { File = file, Key = rank.ContainsKey(file.RelativePath) ? rank[file.RelativePath] : rank.Count + index })
+                    .OrderBy(x => x.Key)
+                    .Select(x => x.File)
+                    .ToList();
+            }
+
+            for (int i = 0; i < ordered.Count; i++)
+            {
+                ordered[i].Order = i + 1;
+            }
+
+            return ordered;
+        }
+
+        public async Task<OperationResult<ScriptWorkspace>> SetExecutionOrderAsync(IReadOnlyList<string> orderedPaths, CancellationToken cancellationToken)
+        {
+            ActiveRepository active = _activeRepository.Current;
+            if (active == null)
+            {
+                return OperationResult<ScriptWorkspace>.Failure("No repository is selected.");
+            }
+
+            string root = ResolveLocalRoot(active);
+            string problem;
+            ScriptManifest manifest = await Task.Run(() => _store.ReadManifest(root, out problem), cancellationToken).ConfigureAwait(false);
+            ScriptWorkspace workspace = Current;
+            if (manifest == null || workspace == null || workspace.ManifestMismatch || !string.Equals(workspace.LocalRoot, root, StringComparison.OrdinalIgnoreCase))
+            {
+                return OperationResult<ScriptWorkspace>.Failure("Download the scripts before changing their execution order.");
+            }
+
+            List<string> order = null;
+            if (orderedPaths != null)
+            {
+                var known = new HashSet<string>(workspace.Files.Select(f => f.RelativePath), StringComparer.Ordinal);
+                order = orderedPaths.Where(p => p != null && known.Contains(p)).Distinct(StringComparer.Ordinal).ToList();
+                List<string> natural = workspace.Files.Select(f => f.RelativePath).OrderBy(p => p, NaturalStringComparer.Instance).ToList();
+                if (order.Count == 0 || order.SequenceEqual(natural.Take(order.Count), StringComparer.Ordinal) && order.Count == natural.Count)
+                {
+                    order = null;
+                }
+            }
+
+            manifest.ExecutionOrder = order;
+            await Task.Run(() => _store.WriteManifest(root, manifest), cancellationToken).ConfigureAwait(false);
+            _logger.Information("Execution order for {Folder} {Change}", root, order == null ? "reset to the natural order" : "changed by the user");
+            return await ScanAsync(cancellationToken).ConfigureAwait(false);
         }
 
         internal static ScriptSyncState DetermineState(ScriptFileInfo file, bool manifestMismatch)

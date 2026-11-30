@@ -51,6 +51,10 @@
     <Compile Update="Forms\SqlScriptExecutionForm.Designer.cs" DependentUpon="SqlScriptExecutionForm.cs" />
     <Compile Update="Forms\ConfirmFilesDialog.cs" SubType="Form" />
     <Compile Update="Forms\ConfirmFilesDialog.Designer.cs" DependentUpon="ConfirmFilesDialog.cs" />
+    <Compile Update="Forms\ExecutionReviewDialog.cs" SubType="Form" />
+    <Compile Update="Forms\ExecutionReviewDialog.Designer.cs" DependentUpon="ExecutionReviewDialog.cs" />
+    <Compile Update="Forms\ExecutionLogDialog.cs" SubType="Form" />
+    <Compile Update="Forms\ExecutionLogDialog.Designer.cs" DependentUpon="ExecutionLogDialog.cs" />
     <Compile Update="Forms\ModulePlaceholderForm.Designer.cs" DependentUpon="ModulePlaceholderForm.cs" />
     <Compile Update="Controls\*.cs" SubType="Component" />
     <Compile Update="Controls\NativeMethods.cs" SubType="Code" />

@@ -19,6 +19,12 @@ namespace DatabaseBackupRestoreTool.Common.Models
         public DateTime DownloadedUtc { get; set; }
         public string DownloadedBy { get; set; }
         public List<ScriptManifestFile> Files { get; set; } = new List<ScriptManifestFile>();
+
+        /// <summary>
+        /// Execution order chosen by the user (relative paths). Null or empty means the natural order of the paths.
+        /// Scripts not listed (for example new ones) follow in natural order.
+        /// </summary>
+        public List<string> ExecutionOrder { get; set; }
     }
 
     public sealed class ScriptManifestFile

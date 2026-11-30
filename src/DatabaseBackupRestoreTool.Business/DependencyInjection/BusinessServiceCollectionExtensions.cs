@@ -22,6 +22,7 @@ namespace DatabaseBackupRestoreTool.Business.DependencyInjection
             services.AddSingleton<IActiveRepositoryContext, ActiveRepositoryContext>();
             services.AddSingleton<IRepositoryService, RepositoryService>();
             services.AddSingleton<IScriptWorkspaceService, ScriptWorkspaceService>();
+            services.AddSingleton<IScriptExecutionService, ScriptExecutionService>();
             return services;
         }
     }
