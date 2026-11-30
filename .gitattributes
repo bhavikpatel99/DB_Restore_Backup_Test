@@ -3,6 +3,10 @@
 ###############################################################################
 * text=auto
 
+# Windows batch files must keep CRLF line endings (cmd.exe can mis-handle labels with LF only).
+*.cmd text eol=crlf
+*.bat text eol=crlf
+
 ###############################################################################
 # Set default behavior for command prompt diff.
 #

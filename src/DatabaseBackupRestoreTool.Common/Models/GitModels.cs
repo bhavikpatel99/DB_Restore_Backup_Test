@@ -151,6 +151,12 @@ namespace DatabaseBackupRestoreTool.Common.Models
         /// <summary>Git object SHA (for blobs: the blob SHA used to detect changed files).</summary>
         public string Sha { get; set; }
 
+        /// <summary>Git file mode: 100644 file, 100755 executable, 120000 symbolic link, 040000 folder, 160000 submodule.</summary>
+        public string Mode { get; set; }
+
+        /// <summary>Symbolic links are never downloaded (they could point outside the scripts folder).</summary>
+        public bool IsSymbolicLink => Mode == "120000";
+
         public string Name
         {
             get

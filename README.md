@@ -11,12 +11,18 @@ A Windows Forms desktop application (C#, .NET Framework 4.8) for developers and 
 7. test database objects
 8. produce execution reports (PDF, Excel, CSV, TXT)
 
-> **Status: Phase 3 of 10 delivered.**
+> **Status: Phase 5 of 10 delivered.**
 > - Phase 1: architecture, infrastructure, dashboard.
 > - Phase 2: SQL Server connections. Test Connection, Make Connection, saved profiles with
 >   DPAPI-protected passwords, switching between profiles, production detection.
 > - Phase 3: GitHub repository, branch and script-folder selection, with private repository support,
 >   a folder tree with `.sql` counts, commit SHA and refresh.
+> - Phase 4: download of the SQL scripts into `DatabaseScripts\<Repository>\<Branch>\`, verified
+>   by Git blob SHA. Preview, search, selection, comparison with the repository, and local changes
+>   that are never overwritten without confirmation. Nothing is executed.
+> - Phase 5: execution engine. Run Selected / Run All after a review with explicit confirmation, GO batches,
+>   configurable order, Stop on First Failure / Continue on Failure, optional transaction per script,
+>   Stop Execution, live status and log, execution history with duplicate detection.
 >
 > The other modules show placeholder pages until their phase is delivered.
 
@@ -48,3 +54,5 @@ A Windows Forms desktop application (C#, .NET Framework 4.8) for developers and 
 - [Phase 1 delivery notes](docs/Phase-1-Delivery.md): files, packages, SQL, testing instructions, validation checklist
 - [Phase 2 delivery notes](docs/Phase-2-Delivery.md): database connection module
 - [Phase 3 delivery notes](docs/Phase-3-Delivery.md): GitHub repository and branch selection
+- [Phase 4 delivery notes](docs/Phase-4-Delivery.md): SQL script download and local folder management
+- [Phase 5 delivery notes](docs/Phase-5-Delivery.md): SQL script execution engine

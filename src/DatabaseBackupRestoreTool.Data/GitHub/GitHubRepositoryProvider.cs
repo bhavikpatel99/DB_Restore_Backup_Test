@@ -199,12 +199,48 @@ namespace DatabaseBackupRestoreTool.Data.GitHub
                             Path = GetString(item, "path"),
                             Sha = GetString(item, "sha"),
                             Size = GetLong(item, "size"),
+                            Mode = GetString(item, "mode"),
                             Type = type == "blob" ? GitTreeEntryType.Blob : type == "tree" ? GitTreeEntryType.Tree : GitTreeEntryType.Other
                         });
                     }
                 }
 
                 return new GitTree { Sha = GetString(root, "sha"), Entries = entries, Truncated = GetBool(root, "truncated") };
+            }
+        }
+
+        public async Task<byte[]> GetBlobAsync(GitApiContext context, string owner, string repository, string blobSha, long maxBytes, CancellationToken cancellationToken)
+        {
+            ValidateRepository(owner, repository);
+            ValidateSha(blobSha);
+            Uri uri = BuildUri(context, "repos/" + Escape(owner) + "/" + Escape(repository) + "/git/blobs/" + blobSha);
+            using (HttpResponseMessage response = await SendAsync(context, uri, cancellationToken, RawMediaType, HttpCompletionOption.ResponseHeadersRead).ConfigureAwait(false))
+            {
+                long? declared = response.Content.Headers.ContentLength;
+                if (declared.HasValue && declared.Value > maxBytes)
+                {
+                    throw new GitProviderException(GitErrorKind.InvalidResponse,
+                        string.Format(CultureInfo.InvariantCulture, "The file is too large ({0:N0} bytes; the limit is {1:N0}).", declared.Value, maxBytes));
+                }
+
+                using (System.IO.Stream stream = await response.Content.ReadAsStreamAsync().ConfigureAwait(false))
+                using (var buffer = new System.IO.MemoryStream())
+                {
+                    var chunk = new byte[81920];
+                    int read;
+                    while ((read = await stream.ReadAsync(chunk, 0, chunk.Length, cancellationToken).ConfigureAwait(false)) > 0)
+                    {
+                        if (buffer.Length + read > maxBytes)
+                        {
+                            throw new GitProviderException(GitErrorKind.InvalidResponse,
+                                string.Format(CultureInfo.InvariantCulture, "The file is larger than the limit of {0:N0} bytes.", maxBytes));
+                        }
+
+                        buffer.Write(chunk, 0, read);
+                    }
+
+                    return buffer.ToArray();
+                }
             }
         }
 
@@ -275,11 +311,19 @@ namespace DatabaseBackupRestoreTool.Data.GitHub
             return next.Scheme == Uri.UriSchemeHttps && next.AbsoluteUri.StartsWith(basePrefix, StringComparison.OrdinalIgnoreCase) ? next : null;
         }
 
-        private async Task<HttpResponseMessage> SendAsync(GitApiContext context, Uri uri, CancellationToken cancellationToken)
+        private const string JsonMediaType = "application/vnd.github+json";
+        private const string RawMediaType = "application/vnd.github.raw+json";
+
+        private Task<HttpResponseMessage> SendAsync(GitApiContext context, Uri uri, CancellationToken cancellationToken)
+        {
+            return SendAsync(context, uri, cancellationToken, JsonMediaType, HttpCompletionOption.ResponseContentRead);
+        }
+
+        private async Task<HttpResponseMessage> SendAsync(GitApiContext context, Uri uri, CancellationToken cancellationToken, string mediaType, HttpCompletionOption completion)
         {
             var request = new HttpRequestMessage(HttpMethod.Get, uri);
             request.Headers.UserAgent.Add(new ProductInfoHeaderValue("DatabaseBackupRestoreTool", "1.0"));
-            request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/vnd.github+json"));
+            request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue(mediaType));
             request.Headers.Add("X-GitHub-Api-Version", GitHubDefaults.ApiVersion);
             if (context.HasToken)
             {
@@ -289,7 +333,7 @@ namespace DatabaseBackupRestoreTool.Data.GitHub
             HttpResponseMessage response;
             try
             {
-                response = await _http.SendAsync(request, HttpCompletionOption.ResponseContentRead, cancellationToken).ConfigureAwait(false);
+                response = await _http.SendAsync(request, completion, cancellationToken).ConfigureAwait(false);
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {

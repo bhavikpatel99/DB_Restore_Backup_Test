@@ -53,6 +53,12 @@ namespace DatabaseBackupRestoreTool.Data.GitHub
 
         /// <summary>The complete (recursive) tree of a commit.</summary>
         Task<GitTree> GetTreeAsync(GitApiContext context, string owner, string repository, string commitSha, CancellationToken cancellationToken);
+
+        /// <summary>
+        /// Raw content of a blob. Throws <see cref="GitProviderException"/> (InvalidResponse) when the content
+        /// is larger than <paramref name="maxBytes"/>. The caller verifies the blob SHA of the returned bytes.
+        /// </summary>
+        Task<byte[]> GetBlobAsync(GitApiContext context, string owner, string repository, string blobSha, long maxBytes, CancellationToken cancellationToken);
     }
 
     /// <summary>Resolves the provider implementation for a provider type.</summary>

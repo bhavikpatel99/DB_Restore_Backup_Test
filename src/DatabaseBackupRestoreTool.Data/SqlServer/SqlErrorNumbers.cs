@@ -6,6 +6,9 @@ namespace DatabaseBackupRestoreTool.Data.SqlServer
         /// <summary>Cannot open database requested by the login.</summary>
         public const int CannotOpenDatabase = 4060;
 
+        /// <summary>Client-side command timeout.</summary>
+        public const int Timeout = -2;
+
         /// <summary>Login failed for user.</summary>
         public const int LoginFailed = 18456;
 

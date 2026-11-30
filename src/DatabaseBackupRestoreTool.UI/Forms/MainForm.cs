@@ -90,6 +90,16 @@ namespace DatabaseBackupRestoreTool.UI.Forms
                     e.Cancel = true;
                     return;
                 }
+
+                // Pages running work in the background (for example a script execution) are asked too.
+                foreach (IApplicationCloseGuard guard in pnlContent.Controls.OfType<IApplicationCloseGuard>())
+                {
+                    if (!guard.CanCloseApplication())
+                    {
+                        e.Cancel = true;
+                        return;
+                    }
+                }
             }
 
             clockTimer.Stop();
