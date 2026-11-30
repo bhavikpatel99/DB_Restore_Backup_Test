@@ -138,7 +138,9 @@ namespace DatabaseBackupRestoreTool.UI.Forms
             _isRefreshing = true;
             btnRefresh.Enabled = false;
             Cursor = checkAppDatabase ? Cursors.AppStarting : Cursors.Default;
-            if (checkAppDatabase)
+            // A hidden dashboard refreshes when the session changes. It must not overwrite the status
+            // message of the page the user is working on.
+            if (checkAppDatabase && Visible)
             {
                 _status.SetStatus("Checking application database...");
             }
@@ -157,7 +159,10 @@ namespace DatabaseBackupRestoreTool.UI.Forms
                 }
 
                 Bind(snapshot);
-                _status.SetStatus(string.Format(CultureInfo.CurrentCulture, "Dashboard updated at {0:HH:mm:ss}", snapshot.GeneratedAt));
+                if (Visible)
+                {
+                    _status.SetStatus(string.Format(CultureInfo.CurrentCulture, "Dashboard updated at {0:HH:mm:ss}", snapshot.GeneratedAt));
+                }
             }
             catch (OperationCanceledException)
             {

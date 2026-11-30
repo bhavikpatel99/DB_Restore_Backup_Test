@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using DatabaseBackupRestoreTool.Data.GitHub;
+using DatabaseBackupRestoreTool.Data.LocalScripts;
 using DatabaseBackupRestoreTool.Data.Repositories;
 using DatabaseBackupRestoreTool.Data.SqlServer;
 
@@ -19,6 +20,7 @@ namespace DatabaseBackupRestoreTool.Data.DependencyInjection
             services.AddSingleton<IRepositoryProfileRepository, RepositoryProfileRepository>();
             services.AddSingleton<IGitRepositoryProvider, GitHubRepositoryProvider>();
             services.AddSingleton<IGitProviderFactory, GitProviderFactory>();
+            services.AddSingleton<ILocalScriptStore, LocalScriptStore>();
             return services;
         }
     }

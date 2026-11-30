@@ -118,10 +118,25 @@ must be entered again. The database rejects any password value that is not DPAPI
 
 | Location | Content |
 |---|---|
-| `%LOCALAPPDATA%\DatabaseBackupTool\DatabaseScripts` | Scripts downloaded from Git (Phase 4) |
+| `%LOCALAPPDATA%\DatabaseBackupTool\DatabaseScripts` | Scripts downloaded from Git (see below) |
 | `%LOCALAPPDATA%\DatabaseBackupTool\Logs` | Application logs (secrets masked) |
 | `%LOCALAPPDATA%\DatabaseBackupTool\Reports` | Exported reports (Phase 9) |
 | Application database | Profiles, history, audit trail |
+
+### Downloaded scripts
+```text
+DatabaseScripts\
+  <Repository>\                       e.g. DbScripts
+    <Branch>\                         e.g. main, feature_new-tables (a '/' becomes '_')
+      .dbtool-manifest.json           what was downloaded: commit, blob SHAs, time, user
+      001_Tables.sql
+      procs\usp_GetOrders.sql         the repository folder's sub-folders are preserved
+    <Branch>.archived-20261130-0915\  a previous download, archived (never deleted)
+  <Repository> (<owner>)\             a second repository with the same name from another owner
+```
+You may edit scripts in these folders. The tool flags edited files and never overwrites them
+without confirmation. Files you add yourself are listed as *Local only* and are never changed.
+Delete old `*.archived-*` folders yourself when you no longer need them.
 
 ## 6. Uninstall
 Delete the application folder and `%LOCALAPPDATA%\DatabaseBackupTool`. Optionally drop the

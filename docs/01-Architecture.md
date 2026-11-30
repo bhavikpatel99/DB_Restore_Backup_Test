@@ -190,8 +190,6 @@ erDiagram
     AuditLog { bigint AuditLogId PK }
 
     ConnectionProfile ||--o{ ExecutionSession : "target of"
-    RepositoryProfile ||--o{ ScriptSyncSnapshot : "synchronised as"
-    ScriptSyncSnapshot ||--o{ ScriptFile : contains
     ExecutionSession ||--o{ ScriptExecution : runs
     ScriptExecution ||--o{ ScriptBatchExecution : "split into"
     ExecutionSession ||--o{ ExecutionLogEntry : logs
@@ -209,7 +207,7 @@ erDiagram
 | `AuditLog` | 1 ✅ | EventTimeUtc, UserName, MachineName, Category, Action, Details (masked), Outcome, CorrelationId. **Append-only** (trigger) |
 | `ConnectionProfile` / `ConnectionProfileUsage` | 2 ✅ | ProfileName, OwnerUserName, ServerName, InstanceName, Port, DatabaseName, AuthenticationType, UserName, ProtectedPassword (DPAPI only, enforced by CHECK), EncryptMode, TrustServerCertificate, ConnectTimeoutSeconds, ApplicationIntent, MultiSubnetFailover, Environment, RowVersion · LastUsedUtc, LastTestSucceededUtc, UseCount |
 | `RepositoryProfile` | 3 ✅ | OwnerUserName, ProfileName, Provider, ApiBaseUrl, RepositoryOwner, RepositoryName, BranchName, ScriptFolderPath, ProtectedToken (DPAPI only, CHECK), LastCommitSha, LastRefreshedUtc, RowVersion |
-| `ScriptSyncSnapshot` / `ScriptFile` | 4 | Branch, CommitSha, LocalFolder, SyncedUtc · RelativePath, SizeBytes, GitBlobSha, LocalBlobSha, ExecutionOrder |
+| *(no table)* | 4 ✅ | Downloaded scripts are described by a manifest file, `.dbtool-manifest.json`, in each local folder (repository, branch, folder, API host, commit, download time and user; per file: relative path, Git blob SHA, size). Downloads and archiving are recorded in `AuditLog`. This replaces the `ScriptSyncSnapshot` / `ScriptFile` tables planned originally: the manifest moves with the files and works without the application database. Phase 5 stores the hash of each executed script in `ScriptExecution` |
 | `ExecutionSession` | 5 | ExecutionSessionId (GUID), Server/Database, IsProduction, Repository, Branch, CommitSha, Mode (RunSelected/RunAll), FailurePolicy, TransactionMode, Totals, OverallStatus, BackupHistoryId, ExecutedBy, Started/CompletedUtc |
 | `ScriptExecution` / `ScriptBatchExecution` | 5 | Sequence, ScriptName, RelativePath, FileSha256, Status, Duration, RowsAffected, ErrorNumber, ErrorMessage, BatchNumber, LineNumber, RolledBack |
 | `ExecutionLogEntry` | 5 | ExecutionSessionId, ScriptExecutionId, TimestampUtc, Level, Message |
@@ -352,8 +350,8 @@ Planned execution sequence (Phase 5):
 |---|---|---|
 | 1 | Solution setup, architecture, cross-cutting infrastructure, application database v1, dashboard | Delivered |
 | 2 | SQL Server connection configuration, Test Connection, saved profiles (DPAPI) | Delivered |
-| 3 | GitHub repository and branch selection | **Delivered (this phase)** |
-| 4 | SQL script download and local folder management | Planned |
+| 3 | GitHub repository and branch selection | Delivered |
+| 4 | SQL script download and local folder management | **Delivered (this phase)** |
 | 5 | Script execution engine: Run Selected / Run All | Planned |
 | 6 | Database backup | Planned |
 | 7 | Database restore | Planned |

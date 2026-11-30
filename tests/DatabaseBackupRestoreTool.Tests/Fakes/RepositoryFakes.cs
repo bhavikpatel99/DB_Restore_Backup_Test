@@ -96,6 +96,49 @@ namespace DatabaseBackupRestoreTool.Tests.Fakes
             Check(context);
             return Task.FromResult(new GitTree { Sha = commitSha, Entries = Tree.ToList() });
         }
+
+        /// <summary>Blob contents by SHA (tests add content with <see cref="AddFile"/>).</summary>
+        public Dictionary<string, byte[]> Blobs { get; } = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
+
+        public List<string> BlobRequests { get; } = new List<string>();
+
+        /// <summary>Corrupts the next download of this blob SHA (integrity test).</summary>
+        public HashSet<string> CorruptBlobs { get; } = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>Adds (or replaces) a file in the tree with real content and a correct blob SHA.</summary>
+        public GitTreeEntry AddFile(string path, string content)
+        {
+            byte[] bytes = System.Text.Encoding.UTF8.GetBytes(content);
+            string sha = DatabaseBackupRestoreTool.Common.Helpers.GitBlobHasher.ComputeBlobSha(bytes);
+            Tree.RemoveAll(e => e.Path == path);
+            var entry = new GitTreeEntry { Path = path, Type = GitTreeEntryType.Blob, Size = bytes.Length, Sha = sha, Mode = "100644" };
+            Tree.Add(entry);
+            Blobs[sha] = bytes;
+            return entry;
+        }
+
+        public Task<byte[]> GetBlobAsync(GitApiContext context, string owner, string repository, string blobSha, long maxBytes, CancellationToken cancellationToken)
+        {
+            Check(context);
+            BlobRequests.Add(blobSha);
+            byte[] content;
+            if (!Blobs.TryGetValue(blobSha, out content))
+            {
+                throw new GitProviderException(GitErrorKind.NotFound, "Blob not found.");
+            }
+
+            if (content.Length > maxBytes)
+            {
+                throw new GitProviderException(GitErrorKind.InvalidResponse, "Too large.");
+            }
+
+            if (CorruptBlobs.Contains(blobSha))
+            {
+                return Task.FromResult(System.Text.Encoding.UTF8.GetBytes("tampered content"));
+            }
+
+            return Task.FromResult((byte[])content.Clone());
+        }
     }
 
     internal sealed class FakeRepositoryProfileRepository : IRepositoryProfileRepository

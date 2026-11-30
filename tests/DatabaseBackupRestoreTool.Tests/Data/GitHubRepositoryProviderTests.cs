@@ -205,6 +205,30 @@ namespace DatabaseBackupRestoreTool.Tests.Data
         }
 
         [Test]
+        public void Blob_download_requests_raw_content_and_enforces_the_size_limit()
+        {
+            _http.On("/repos/contoso/db/git/blobs/" + Sha, HttpStatusCode.OK, "CREATE TABLE t (id int);");
+
+            byte[] content = Run(_provider.GetBlobAsync(_withToken, "contoso", "db", Sha, 1000, CancellationToken.None));
+
+            Assert.That(System.Text.Encoding.UTF8.GetString(content), Is.EqualTo("CREATE TABLE t (id int);"));
+            Assert.That(_http.Requests.Single().Headers.Accept.ToString(), Does.Contain("application/vnd.github.raw+json"));
+            Assert.That(Fail(() => _provider.GetBlobAsync(_withToken, "contoso", "db", Sha, 5, CancellationToken.None)).Kind, Is.EqualTo(GitErrorKind.InvalidResponse));
+            Assert.That(Fail(() => _provider.GetBlobAsync(_withToken, "contoso", "db", "../x", 5, CancellationToken.None)).Kind, Is.EqualTo(GitErrorKind.InvalidRequest));
+        }
+
+        [Test]
+        public void Tree_entries_carry_their_file_mode()
+        {
+            _http.On("/repos/contoso/db/git/trees/" + Sha + "?recursive=1", HttpStatusCode.OK,
+                "{\"tree\":[{\"path\":\"a.sql\",\"type\":\"blob\",\"mode\":\"120000\",\"sha\":\"s\"}]}");
+
+            GitTree tree = Run(_provider.GetTreeAsync(_withToken, "contoso", "db", Sha, CancellationToken.None));
+
+            Assert.That(tree.Entries.Single().IsSymbolicLink, Is.True);
+        }
+
+        [Test]
         public void Rate_limit_is_read_from_the_core_resource()
         {
             _http.On("/rate_limit", HttpStatusCode.OK, "{\"resources\":{\"core\":{\"limit\":5000,\"remaining\":4321,\"reset\":1900000000}}}");

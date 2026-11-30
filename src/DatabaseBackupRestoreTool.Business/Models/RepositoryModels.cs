@@ -57,7 +57,7 @@ namespace DatabaseBackupRestoreTool.Business.Models
 
     /// <summary>
     /// Repository, branch, head commit and file tree at one point in time. Tree entries whose path is not
-    /// safe to map onto the local file system are excluded and listed in <see cref="UnsafePaths"/>.
+    /// safe to map onto the local file system, and symbolic links, are excluded and listed in <see cref="UnsafePaths"/>.
     /// </summary>
     public sealed class RepositorySnapshot
     {
@@ -76,7 +76,7 @@ namespace DatabaseBackupRestoreTool.Business.Models
             var unsafePaths = new List<string>();
             foreach (GitTreeEntry entry in entries ?? Enumerable.Empty<GitTreeEntry>())
             {
-                if (GitNameRules.IsSafeRelativePath(entry.Path))
+                if (GitNameRules.IsSafeRelativePath(entry.Path) && !entry.IsSymbolicLink)
                 {
                     safe.Add(entry);
                 }
