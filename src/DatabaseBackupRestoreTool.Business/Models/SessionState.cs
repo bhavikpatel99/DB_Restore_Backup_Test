@@ -35,6 +35,12 @@ namespace DatabaseBackupRestoreTool.Business.Models
         public string LastBackupFile { get; set; }
         public DateTime? LastBackupUtc { get; set; }
 
+        // Restores (not a workflow step: restoring a test copy is optional)
+        public string LastRestoreServer { get; set; }
+        public string LastRestoreDatabase { get; set; }
+        public RestoreStatus? LastRestoreStatus { get; set; }
+        public DateTime? LastRestoreUtc { get; set; }
+
         // Step 10
         public ExecutionOverallStatus? LastExecutionStatus { get; set; }
         public Guid? LastExecutionSessionId { get; set; }

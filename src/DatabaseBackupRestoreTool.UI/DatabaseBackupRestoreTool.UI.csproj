@@ -57,6 +57,10 @@
     <Compile Update="Forms\ExecutionLogDialog.Designer.cs" DependentUpon="ExecutionLogDialog.cs" />
     <Compile Update="Forms\DatabaseBackupForm.cs" SubType="Form" />
     <Compile Update="Forms\DatabaseBackupForm.Designer.cs" DependentUpon="DatabaseBackupForm.cs" />
+    <Compile Update="Forms\DatabaseRestoreForm.cs" SubType="Form" />
+    <Compile Update="Forms\DatabaseRestoreForm.Designer.cs" DependentUpon="DatabaseRestoreForm.cs" />
+    <Compile Update="Forms\BackupPickerDialog.cs" SubType="Form" />
+    <Compile Update="Forms\BackupPickerDialog.Designer.cs" DependentUpon="BackupPickerDialog.cs" />
     <Compile Update="Forms\ModulePlaceholderForm.Designer.cs" DependentUpon="ModulePlaceholderForm.cs" />
     <Compile Update="Controls\*.cs" SubType="Component" />
     <Compile Update="Controls\NativeMethods.cs" SubType="Code" />

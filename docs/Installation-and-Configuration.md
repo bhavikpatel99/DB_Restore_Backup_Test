@@ -47,10 +47,10 @@ Deploy-ApplicationDatabase.cmd SQL01\INSTANCE
 
 The scripts are idempotent and safe to run again. They create or upgrade the
 `DatabaseBackupRestoreTool` database, the tables, the stored procedures and the `DbToolApplication`
-role, and record the schema version (currently 5).
+role, and record the schema version (currently 6).
 
 Alternatively, execute the numbered scripts in SSMS in order: `000_CreateDatabase.sql`,
-`001_Phase1_CoreSchema.sql`, `002_Phase2_ConnectionProfiles.sql`, `003_Phase3_RepositoryProfiles.sql`, `004_Phase5_ExecutionHistory.sql`, `005_Phase6_BackupHistory.sql`. When you upgrade, run the scripts
+`001_Phase1_CoreSchema.sql`, `002_Phase2_ConnectionProfiles.sql`, `003_Phase3_RepositoryProfiles.sql`, `004_Phase5_ExecutionHistory.sql`, `005_Phase6_BackupHistory.sql`, `006_Phase7_RestoreHistory.sql`. When you upgrade, run the scripts
 you haven't applied yet. Re-running all of them is also safe.
 
 ### Grant access (shared server)
@@ -119,6 +119,23 @@ must be entered again. The database rejects any password value that is not DPAPI
   (kept per Windows user in `%LOCALAPPDATA%\DatabaseBackupTool\preferences.json`).
 - Existing files are never overwritten: each backup gets a new timestamped name, and a name that already
   exists is refused.
+
+### Restores (target servers)
+- **Backup files are read by the SQL Server service**: the path is a path **on the SQL Server computer**,
+  and the service account needs read permission on the file and its folder (on a share: a domain account
+  or the computer account). New database files are created by the service in the instance's default
+  data and log folders (or the paths you enter), so it needs write permission there.
+- Permissions of the login:
+  - Restoring into a **new** database needs **CREATE DATABASE** (for example the `dbcreator` server role).
+  - **Replacing** an existing database needs `sysadmin` or `dbcreator`, or ownership of that database.
+  - Reading backup files (`RESTORE HEADERONLY`, `FILELISTONLY`, `VERIFYONLY`) needs CREATE DATABASE as well.
+  - The integrity check (`DBCC CHECKDB`) needs `db_owner` in the restored database or `sysadmin`; without it
+    the result is "not verified".
+  - Optional: **VIEW SERVER STATE** counts other sessions and shows free space; **VIEW ANY DEFINITION**
+    (or CREATE DATABASE) shows the files of other databases for conflict checks.
+- Replacing a database takes a full, copy-only safety backup first (to the backup folder used on the
+  Backup page or the instance default), so the backup permissions above apply as well.
+- The tool never restores `master`, `model`, `msdb`, `tempdb`, `distribution` or its own application database.
 
 ### Executing scripts (target databases)
 - Scripts run with the login of the active connection (Database Connections). It needs the permissions

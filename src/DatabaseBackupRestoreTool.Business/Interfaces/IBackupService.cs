@@ -40,5 +40,8 @@ namespace DatabaseBackupRestoreTool.Business.Interfaces
 
         /// <summary>A full, copy-only, verified backup of the database before scripts run.</summary>
         Task<BackupResult> BackupBeforeExecutionAsync(string databaseName, string folder, Guid? executionSessionId, IProgress<BackupProgress> progress, CancellationToken cancellationToken);
+
+        /// <summary>A full, copy-only, verified backup of a database that a restore is about to replace.</summary>
+        Task<BackupResult> BackupBeforeRestoreAsync(string databaseName, string folder, IProgress<BackupProgress> progress, CancellationToken cancellationToken);
     }
 }

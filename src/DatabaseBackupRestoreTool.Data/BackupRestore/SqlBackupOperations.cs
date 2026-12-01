@@ -483,7 +483,7 @@ ORDER BY b.backup_set_id DESC;";
             return best;
         }
 
-        private static async Task<SqlCommandOutcome> RunAsync(string connectionString, string sql, Action<SqlCommand> parameters, Action<int?, string> onMessage, CancellationToken cancellationToken)
+        internal static async Task<SqlCommandOutcome> RunAsync(string connectionString, string sql, Action<SqlCommand> parameters, Action<int?, string> onMessage, CancellationToken cancellationToken)
         {
             var outcome = new SqlCommandOutcome();
             var reportedErrors = new List<SqlServerMessage>();
@@ -605,7 +605,7 @@ ORDER BY b.backup_set_id DESC;";
             }
         }
 
-        private static async Task<int[]> FileExistsAsync(SqlConnection connection, string path, CancellationToken cancellationToken)
+        internal static async Task<int[]> FileExistsAsync(SqlConnection connection, string path, CancellationToken cancellationToken)
         {
             using (SqlCommand command = Command(connection, FileExistsQuery))
             {
@@ -622,12 +622,15 @@ ORDER BY b.backup_set_id DESC;";
             }
         }
 
-        private static async Task<SqlConnection> OpenAsync(string connectionString, string database, CancellationToken cancellationToken)
+        internal static async Task<SqlConnection> OpenAsync(string connectionString, string database, CancellationToken cancellationToken)
         {
             var builder = new SqlConnectionStringBuilder(connectionString);
             if (!string.IsNullOrEmpty(database))
             {
                 builder.InitialCatalog = database;
+
+                // A pooled connection would stay open in the database after use and block restores of it (error 3101).
+                builder.Pooling = string.Equals(database, "master", StringComparison.OrdinalIgnoreCase);
             }
 
             var connection = new SqlConnection(builder.ConnectionString);
@@ -643,7 +646,7 @@ ORDER BY b.backup_set_id DESC;";
             }
         }
 
-        private static SqlCommand Command(SqlConnection connection, string sql)
+        internal static SqlCommand Command(SqlConnection connection, string sql)
         {
             SqlCommand command = connection.CreateCommand();
             command.CommandType = CommandType.Text;
@@ -677,19 +680,19 @@ ORDER BY b.backup_set_id DESC;";
             };
         }
 
-        private static long? GetNullableInt64(SqlDataReader reader, string column)
+        internal static long? GetNullableInt64(SqlDataReader reader, string column)
         {
             int ordinal = reader.GetOrdinal(column);
             return reader.IsDBNull(ordinal) ? (long?)null : Convert.ToInt64(reader.GetValue(ordinal), CultureInfo.InvariantCulture);
         }
 
-        private static decimal? GetNullableDecimal(SqlDataReader reader, string column)
+        internal static decimal? GetNullableDecimal(SqlDataReader reader, string column)
         {
             int ordinal = reader.GetOrdinal(column);
             return reader.IsDBNull(ordinal) ? (decimal?)null : Convert.ToDecimal(reader.GetValue(ordinal), CultureInfo.InvariantCulture);
         }
 
-        private static bool GetBool(SqlDataReader reader, string column)
+        internal static bool GetBool(SqlDataReader reader, string column)
         {
             int ordinal = reader.GetOrdinal(column);
             return !reader.IsDBNull(ordinal) && Convert.ToBoolean(reader.GetValue(ordinal), CultureInfo.InvariantCulture);

@@ -165,7 +165,9 @@ namespace DatabaseBackupRestoreTool.Tests.Fakes
 
         public string DescribeTarget() { return "fake"; }
 
-        public void GetTarget(out string server, out string database) { server = "fake"; database = "fake"; }
+        public string DatabaseName { get; set; } = "fake";
+
+        public void GetTarget(out string server, out string database) { server = "fake"; database = DatabaseName; }
 
         public Task<SqlConnection> OpenConnectionAsync(CancellationToken cancellationToken)
         {

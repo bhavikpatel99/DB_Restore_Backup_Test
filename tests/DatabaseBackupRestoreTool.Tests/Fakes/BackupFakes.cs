@@ -42,18 +42,33 @@ namespace DatabaseBackupRestoreTool.Tests.Fakes
             return Task.FromResult(Server);
         }
 
+        /// <summary>Further databases on the server (besides <see cref="Database"/> and master).</summary>
+        public List<BackupDatabaseItem> OtherDatabases { get; } = new List<BackupDatabaseItem>();
+
         public Task<IReadOnlyList<BackupDatabaseItem>> ListDatabasesAsync(string connectionString, CancellationToken cancellationToken)
         {
-            return Task.FromResult<IReadOnlyList<BackupDatabaseItem>>(new[]
+            var databases = new List<BackupDatabaseItem>
             {
-                new BackupDatabaseItem { Name = "TargetDb", State = "ONLINE", RecoveryModel = Database.RecoveryModel },
+                new BackupDatabaseItem { Name = Database.Name, State = Database.State, RecoveryModel = Database.RecoveryModel },
                 new BackupDatabaseItem { Name = "master", State = "ONLINE", RecoveryModel = "SIMPLE", IsSystem = true }
-            });
+            };
+            databases.AddRange(OtherDatabases);
+            return Task.FromResult<IReadOnlyList<BackupDatabaseItem>>(databases);
         }
 
         public Task<DatabaseBackupInfo> GetDatabaseInfoAsync(string connectionString, string databaseName, CancellationToken cancellationToken)
         {
-            return Task.FromResult(string.Equals(databaseName, Database.Name, StringComparison.OrdinalIgnoreCase) ? Database : null);
+            if (string.Equals(databaseName, Database.Name, StringComparison.OrdinalIgnoreCase))
+            {
+                return Task.FromResult(Database);
+            }
+
+            BackupDatabaseItem other = OtherDatabases.FirstOrDefault(d => string.Equals(d.Name, databaseName, StringComparison.OrdinalIgnoreCase));
+            return Task.FromResult(other == null ? null : new DatabaseBackupInfo
+            {
+                Name = other.Name, State = other.State, RecoveryModel = other.RecoveryModel ?? "FULL", DataAllocatedBytes = 100_000_000, DataUsedBytes = 50_000_000,
+                LogAllocatedBytes = 10_000_000, LogUsedBytes = 1_000_000, HasDifferentialBase = true, HasLogChain = true, CanBackupDatabase = true, CanBackupLog = true, HistoryVisible = true
+            });
         }
 
         public Task<BackupDestinationProbe> ProbeDestinationAsync(string connectionString, string folder, string filePath, CancellationToken cancellationToken)

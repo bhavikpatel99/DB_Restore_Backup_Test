@@ -1031,6 +1031,22 @@ namespace DatabaseBackupRestoreTool.Business.Services
         }
 
         /// <summary>State of one running session: results, log, progress and persistence.</summary>
+        /// <summary>
+        /// Whether the scripts ran against a database restored with the tool in this application session (for example a
+        /// test copy): Succeeded / Failed, else NotApplicable.
+        /// </summary>
+        internal static string RestoreStatusOf(SessionState session, ExecutionPlan plan)
+        {
+            if (session == null || plan == null || !session.LastRestoreStatus.HasValue
+                || !string.Equals(session.LastRestoreDatabase, plan.DatabaseName, StringComparison.OrdinalIgnoreCase)
+                || !string.Equals(session.LastRestoreServer, plan.ServerName, StringComparison.OrdinalIgnoreCase))
+            {
+                return "NotApplicable";
+            }
+
+            return session.LastRestoreStatus.Value == RestoreStatus.Succeeded ? "Succeeded" : "Failed";
+        }
+
         private sealed class SessionRun
         {
             private readonly ScriptExecutionService _owner;
@@ -1207,6 +1223,7 @@ namespace DatabaseBackupRestoreTool.Business.Services
                             StatusMessage = outcome.Message,
                             BackupStatus = Backup == null ? "NotRequested" : BackupUsable ? "Succeeded" : "Failed",
                             BackupFile = Backup == null ? null : Backup.FilePath,
+                            RestoreStatus = RestoreStatusOf(_owner._session.GetSnapshot(), Plan),
                             CompletedUtc = outcome.CompletedUtc
                         }, CancellationToken.None).ConfigureAwait(false);
                     }

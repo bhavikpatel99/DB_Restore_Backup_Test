@@ -146,6 +146,7 @@ namespace DatabaseBackupRestoreTool.Data.Repositories
                 command.AddInput("@BackupStatus", SqlDbType.NVarChar, session.BackupStatus ?? "NotRequested", 20);
                 command.AddInput("@BackupFile", SqlDbType.NVarChar, Truncate(session.BackupFile, 1024), 1024);
                 command.AddInput("@CompletedUtc", SqlDbType.DateTime2, session.CompletedUtc ?? DateTime.UtcNow);
+                command.AddInput("@RestoreStatus", SqlDbType.NVarChar, session.RestoreStatus ?? "NotApplicable", 20);
                 await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
             }
         }

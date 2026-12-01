@@ -210,8 +210,8 @@ erDiagram
 | `ExecutionSession` | 5 ✅ | ExecutionSessionId (GUID), Server/Database, IsProduction, Repository, Branch, CommitSha, Mode (RunSelected/RunAll), FailurePolicy, TransactionMode, Totals, OverallStatus, BackupHistoryId, ExecutedBy, Started/CompletedUtc |
 | `ScriptExecution` | 5 ✅ | Sequence, ScriptName, RelativePath, LocalPath, FileSha256, GitBlobSha, LocalState, Status, Started/Completed, DurationMs, BatchCount, BatchesExecuted, RowsAffected, ErrorNumber/Severity/State/Line/BatchNumber/Procedure/Message, TransactionOutcome, SkipReason. Per-batch rows were not needed: the failing batch and line are on the script row, every batch is in the log |
 | `ExecutionLogEntry` | 5 ✅ | ExecutionSessionId, ScriptExecutionId, TimestampUtc, Level, Message |
-| `BackupHistory` | 6 ✅ | ServerName, DatabaseName, BackupType (Full/Differential/Log), IsCopyOnly, Purpose (Manual/PreExecution), FilePath (on the SQL Server computer), IsCompressed, HasChecksum, Status, Started/CompletedUtc, DurationMs, BackupSize/CompressedSize, BackupSetPosition, First/LastLsn, VerificationStatus/Message, ErrorNumber/Message, ExecutionSessionId (FK), ExecutedBy, MachineName |
-| `RestoreHistory` | 7 | Source file/backup, TargetDatabase, ReplaceExisting, AuthorizedBy, Status, VerificationResult, Error |
+| `BackupHistory` | 6 ✅ | ServerName, DatabaseName, BackupType (Full/Differential/Log), IsCopyOnly, Purpose (Manual/PreExecution/PreRestore), FilePath (on the SQL Server computer), IsCompressed, HasChecksum, Status, Started/CompletedUtc, DurationMs, BackupSize/CompressedSize, BackupSetPosition, First/LastLsn, VerificationStatus/Message, ErrorNumber/Message, ExecutionSessionId (FK), ExecutedBy, MachineName |
+| `RestoreHistory` | 7 ✅ | ServerName, SourceFilePath, BackupSetPosition, BackupType, SourceServer/Database, BackupFinishDate, SourceBackupHistoryId (FK), TargetDatabaseName, ReplacedExisting, IsProductionTarget, WithRecovery, SafetyBackupHistoryId (FK) / SafetyBackupFile, Status, Started/CompletedUtc, DurationMs, VerificationStatus/Message, ErrorNumber/Message, AuthorizedBy (required for a replaced production database), ExecutedBy, MachineName. `ExecutionSession.RestoreStatus` notes scripts run against a database restored in the same application session |
 | `TestRun` / `TestCaseResult` | 8 | Target database, totals, status · TestName, TestType, ObjectName, Expected, Actual, Status, Duration, Error |
 | `AppRole` / `AppUserRole` | 10 | Viewer, Developer, DBA, Administrator ↔ Windows accounts or groups |
 
@@ -223,6 +223,9 @@ Phase 5 stored procedures: `usp_ExecutionSession_Start`, `_Complete`, `_Get`, `u
 `usp_ExecutionLog_Append` (table types `dbo.ExecutionLogEntryList`, `dbo.Sha256List`).
 Phase 6 stored procedures: `usp_BackupHistory_Start`, `_Complete`, `_List`. The server's own backup history (msdb) is
 read directly with parameterised queries.
+Phase 7 stored procedures: `usp_RestoreHistory_Start`, `_Complete`, `_List`; `usp_ExecutionSession_Complete` gained
+`@RestoreStatus`. Backup files are inspected with `RESTORE HEADERONLY` / `FILELISTONLY` and restored with parameterised
+`RESTORE DATABASE/LOG` statements.
 
 ---
 
@@ -357,8 +360,8 @@ Planned execution sequence (Phase 5):
 | 3 | GitHub repository and branch selection | Delivered |
 | 4 | SQL script download and local folder management | Delivered |
 | 5 | Script execution engine: Run Selected / Run All | Delivered |
-| 6 | Database backup | **Delivered (this phase)** |
-| 7 | Database restore | Planned |
+| 6 | Database backup | Delivered |
+| 7 | Database restore | **Delivered (this phase)** |
 | 8 | SQL script testing module | Planned |
 | 9 | Execution logs, history and report exports | Planned |
 | 10 | Security hardening (roles, restrictions), error handling, full application testing | Planned |

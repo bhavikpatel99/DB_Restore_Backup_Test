@@ -136,6 +136,7 @@ namespace DatabaseBackupRestoreTool.Business.Services
         public static string BuildFileName(string databaseName, BackupType type, BackupPurpose purpose, DateTime localTime)
         {
             string kind = purpose == BackupPurpose.PreExecution ? "PreExecution"
+                : purpose == BackupPurpose.PreRestore ? "PreRestore"
                 : type == BackupType.Differential ? "Diff"
                 : type == BackupType.Log ? "Log"
                 : "Full";

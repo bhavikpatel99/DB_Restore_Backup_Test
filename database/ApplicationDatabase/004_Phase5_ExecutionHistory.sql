@@ -318,7 +318,8 @@ CREATE OR ALTER PROCEDURE dbo.usp_ExecutionSession_Complete
     @StatusMessage      nvarchar(2000),
     @BackupStatus       nvarchar(20) = N'NotRequested',
     @BackupFile         nvarchar(1024) = NULL,
-    @CompletedUtc       datetime2(3)
+    @CompletedUtc       datetime2(3),
+    @RestoreStatus      nvarchar(20) = N'NotApplicable'
 AS
 /* Records the outcome of a running session. */
 BEGIN
@@ -336,6 +337,7 @@ BEGIN
         StatusMessage  = @StatusMessage,
         BackupStatus   = ISNULL(@BackupStatus, N'NotRequested'),
         BackupFile     = @BackupFile,
+        RestoreStatus  = ISNULL(@RestoreStatus, N'NotApplicable'),
         CompletedUtc   = @CompletedUtc,
         DurationMs     = DATEDIFF_BIG(MILLISECOND, StartedUtc, @CompletedUtc)
     WHERE ExecutionSessionId = @ExecutionSessionId

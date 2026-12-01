@@ -15,7 +15,10 @@ namespace DatabaseBackupRestoreTool.Common.Models
         Manual,
 
         /// <summary>Taken automatically before a script execution (always a full, copy-only backup).</summary>
-        PreExecution
+        PreExecution,
+
+        /// <summary>Taken automatically before a restore replaces the database (always a full, copy-only backup).</summary>
+        PreRestore
     }
 
     public enum BackupStatus

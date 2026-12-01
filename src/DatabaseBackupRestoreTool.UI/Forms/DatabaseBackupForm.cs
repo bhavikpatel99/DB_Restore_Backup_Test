@@ -173,7 +173,7 @@ namespace DatabaseBackupRestoreTool.UI.Forms
             try
             {
                 OperationResult<BackupTarget> result;
-                using (BeginOperation("Reading backup information from the server..."))
+                using (BeginOperation(announce ? "Reading backup information from the server..." : null))
                 {
                     result = await _backup.LoadTargetAsync(databaseName, _operation.Token);
                 }
@@ -891,7 +891,11 @@ namespace DatabaseBackupRestoreTool.UI.Forms
             _operation = new CancellationTokenSource();
             _isBusy = true;
             Cursor = Cursors.AppStarting;
-            _status.SetStatus(status);
+            if (status != null)
+            {
+                // Null keeps the current status (for example the result of the operation that triggered a reload).
+                _status.SetStatus(status);
+            }
             UpdateButtons();
             return new OperationScope(this);
         }

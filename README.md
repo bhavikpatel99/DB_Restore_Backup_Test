@@ -11,7 +11,7 @@ A Windows Forms desktop application (C#, .NET Framework 4.8) for developers and 
 7. test database objects
 8. produce execution reports (PDF, Excel, CSV, TXT)
 
-> **Status: Phase 6 of 10 delivered.**
+> **Status: Phase 7 of 10 delivered.**
 > - Phase 1: architecture, infrastructure, dashboard.
 > - Phase 2: SQL Server connections. Test Connection, Make Connection, saved profiles with
 >   DPAPI-protected passwords, switching between profiles, production detection.
@@ -26,6 +26,9 @@ A Windows Forms desktop application (C#, .NET Framework 4.8) for developers and 
 > - Phase 6: database backups. Full, Differential and Transaction log backups to a folder on the SQL Server
 >   computer, with checks done by SQL Server, progress, checksum and verification, existing backups, and an
 >   optional verified backup before every script execution.
+> - Phase 7: database restores. Read and verify backup files, restore preferably to a separate test database
+>   (`RecruitmentDB` → `RecruitmentDB_Test`), explicit typed confirmation before a database is replaced,
+>   production protection with a forced safety backup, progress, and verification of the restored database.
 >
 > The other modules show placeholder pages until their phase is delivered.
 
@@ -60,3 +63,4 @@ A Windows Forms desktop application (C#, .NET Framework 4.8) for developers and 
 - [Phase 4 delivery notes](docs/Phase-4-Delivery.md): SQL script download and local folder management
 - [Phase 5 delivery notes](docs/Phase-5-Delivery.md): SQL script execution engine
 - [Phase 6 delivery notes](docs/Phase-6-Delivery.md): database backup
+- [Phase 7 delivery notes](docs/Phase-7-Delivery.md): database restore

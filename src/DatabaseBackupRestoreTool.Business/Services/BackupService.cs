@@ -378,14 +378,31 @@ namespace DatabaseBackupRestoreTool.Business.Services
             }, progress, cancellationToken);
         }
 
+        public Task<BackupResult> BackupBeforeRestoreAsync(string databaseName, string folder, IProgress<BackupProgress> progress, CancellationToken cancellationToken)
+        {
+            return BackupAsync(new BackupRequest
+            {
+                DatabaseName = databaseName,
+                Type = BackupType.Full,
+                Purpose = BackupPurpose.PreRestore,
+                Folder = folder,
+                FileName = SuggestFileName(databaseName, BackupType.Full, BackupPurpose.PreRestore),
+                CopyOnly = true,
+                Checksum = true,
+                Verify = true
+            }, progress, cancellationToken);
+        }
+
         public async Task<BackupResult> BackupAsync(BackupRequest request, IProgress<BackupProgress> progress, CancellationToken cancellationToken)
         {
             Guard.NotNull(request, nameof(request));
             var log = new List<string>();
             var result = new BackupResult { DatabaseName = request.DatabaseName, Type = request.Type, StartedUtc = _clock.UtcNow, Status = BackupStatus.Failed };
-            if (request.Purpose == BackupPurpose.PreExecution && (request.Type != BackupType.Full || !request.CopyOnly))
+            if (request.Purpose != BackupPurpose.Manual && (request.Type != BackupType.Full || !request.CopyOnly))
             {
-                return Refuse(result, "A backup before script execution must be a full, copy-only backup.", log);
+                return Refuse(result, request.Purpose == BackupPurpose.PreRestore
+                    ? "A backup before a restore must be a full, copy-only backup."
+                    : "A backup before script execution must be a full, copy-only backup.", log);
             }
 
             if (Interlocked.CompareExchange(ref _running, 1, 0) != 0)
@@ -477,7 +494,8 @@ namespace DatabaseBackupRestoreTool.Business.Services
                 Compression = request.Compression,
                 Checksum = request.Checksum,
                 Name = request.DatabaseName + " " + Describe(request.Type).ToLowerInvariant() + " backup",
-                Description = (request.Purpose == BackupPurpose.PreExecution ? "Before script execution " + request.ExecutionSessionId : "Manual backup")
+                Description = (request.Purpose == BackupPurpose.PreExecution ? "Before script execution " + request.ExecutionSessionId
+                               : request.Purpose == BackupPurpose.PreRestore ? "Before a restore replaced the database" : "Manual backup")
                               + " by " + _currentUser.UserName + " with " + AppConstants.ApplicationName
             }, (percent, message) => Log(log, progress, "Backing up", percent, message), cancellationToken).ConfigureAwait(false);
 
