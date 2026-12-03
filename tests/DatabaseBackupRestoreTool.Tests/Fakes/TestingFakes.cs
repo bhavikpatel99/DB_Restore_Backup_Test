@@ -100,5 +100,17 @@ namespace DatabaseBackupRestoreTool.Tests.Fakes
             TestRunRecord run = Started.FirstOrDefault(s => s.TestRunId == testRunId);
             return Task.FromResult(run == null ? null : new TestRunDetail { Run = run, Results = Results.ToList() });
         }
+
+        public List<HistorySearchCriteria> Searches { get; } = new List<HistorySearchCriteria>();
+
+        public Task<IReadOnlyList<TestRunRecord>> SearchAsync(HistorySearchCriteria criteria, CancellationToken cancellationToken)
+        {
+            Searches.Add(criteria);
+            IReadOnlyList<TestRunRecord> found = Started
+                .Where(s => criteria.ServerName == null || s.ServerName == criteria.ServerName)
+                .Where(s => criteria.DatabaseName == null || s.DatabaseName == criteria.DatabaseName)
+                .OrderByDescending(s => s.StartedUtc).Take(criteria.Top).ToList();
+            return Task.FromResult(found);
+        }
     }
 }

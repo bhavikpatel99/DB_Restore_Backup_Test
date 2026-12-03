@@ -1030,7 +1030,37 @@ namespace DatabaseBackupRestoreTool.Business.Services
             }
         }
 
-        /// <summary>State of one running session: results, log, progress and persistence.</summary>
+        /// <summary>The history record of a script result (also used for reports of a run that was not saved).</summary>
+        internal static ScriptExecutionRecord ToScriptRecord(ScriptRunResult result)
+        {
+            return new ScriptExecutionRecord
+            {
+                Sequence = result.Sequence,
+                ScriptName = result.ScriptName,
+                RelativePath = result.RelativePath,
+                LocalPath = result.LocalPath,
+                FileSha256 = result.Sha256,
+                GitBlobSha = result.GitBlobSha,
+                LocalState = result.LocalState.ToString(),
+                Status = result.Status,
+                StartedUtc = result.StartedUtc,
+                CompletedUtc = result.CompletedUtc,
+                DurationMs = result.Duration.HasValue ? (long)result.Duration.Value.TotalMilliseconds : (long?)null,
+                BatchCount = result.BatchCount,
+                BatchesExecuted = result.BatchesExecuted,
+                RowsAffected = result.RowsAffected,
+                ErrorNumber = result.Error == null ? (int?)null : result.Error.Number,
+                ErrorSeverity = result.Error == null ? (byte?)null : result.Error.Severity,
+                ErrorState = result.Error == null ? (byte?)null : result.Error.State,
+                ErrorLine = result.ErrorLine,
+                ErrorBatchNumber = result.ErrorBatchNumber,
+                ErrorProcedure = result.Error == null ? null : result.Error.Procedure,
+                ErrorMessage = result.Error == null ? null : result.Error.Message,
+                TransactionOutcome = result.TransactionOutcome,
+                SkipReason = result.SkipReason
+            };
+        }
+
         /// <summary>
         /// Whether the scripts ran against a database restored with the tool in this application session (for example a
         /// test copy): Succeeded / Failed, else NotApplicable.
@@ -1047,6 +1077,7 @@ namespace DatabaseBackupRestoreTool.Business.Services
             return session.LastRestoreStatus.Value == RestoreStatus.Succeeded ? "Succeeded" : "Failed";
         }
 
+        /// <summary>State of one running session: results, log, progress and persistence.</summary>
         private sealed class SessionRun
         {
             private readonly ScriptExecutionService _owner;
@@ -1208,6 +1239,11 @@ namespace DatabaseBackupRestoreTool.Business.Services
 
             public async Task FinishHistoryAsync(ExecutionSessionResult outcome)
             {
+                outcome.BackupStatus = Backup == null ? "NotRequested" : BackupUsable ? "Succeeded" : "Failed";
+                outcome.RestoreStatus = RestoreStatusOf(_owner._session.GetSnapshot(), Plan);
+                outcome.ExecutedBy = _owner._currentUser.UserName;
+                outcome.MachineName = _owner._currentUser.MachineName;
+                outcome.AppVersion = _owner._appVersion;
                 if (HistoryStarted)
                 {
                     try
@@ -1221,9 +1257,9 @@ namespace DatabaseBackupRestoreTool.Business.Services
                             FailedScripts = outcome.Failed,
                             SkippedScripts = outcome.Skipped,
                             StatusMessage = outcome.Message,
-                            BackupStatus = Backup == null ? "NotRequested" : BackupUsable ? "Succeeded" : "Failed",
+                            BackupStatus = outcome.BackupStatus,
                             BackupFile = Backup == null ? null : Backup.FilePath,
-                            RestoreStatus = RestoreStatusOf(_owner._session.GetSnapshot(), Plan),
+                            RestoreStatus = outcome.RestoreStatus,
                             CompletedUtc = outcome.CompletedUtc
                         }, CancellationToken.None).ConfigureAwait(false);
                     }
@@ -1260,32 +1296,7 @@ namespace DatabaseBackupRestoreTool.Business.Services
 
             private static ScriptExecutionRecord ToRecord(ScriptRunResult result)
             {
-                return new ScriptExecutionRecord
-                {
-                    Sequence = result.Sequence,
-                    ScriptName = result.ScriptName,
-                    RelativePath = result.RelativePath,
-                    LocalPath = result.LocalPath,
-                    FileSha256 = result.Sha256,
-                    GitBlobSha = result.GitBlobSha,
-                    LocalState = result.LocalState.ToString(),
-                    Status = result.Status,
-                    StartedUtc = result.StartedUtc,
-                    CompletedUtc = result.CompletedUtc,
-                    DurationMs = result.Duration.HasValue ? (long)result.Duration.Value.TotalMilliseconds : (long?)null,
-                    BatchCount = result.BatchCount,
-                    BatchesExecuted = result.BatchesExecuted,
-                    RowsAffected = result.RowsAffected,
-                    ErrorNumber = result.Error == null ? (int?)null : result.Error.Number,
-                    ErrorSeverity = result.Error == null ? (byte?)null : result.Error.Severity,
-                    ErrorState = result.Error == null ? (byte?)null : result.Error.State,
-                    ErrorLine = result.ErrorLine,
-                    ErrorBatchNumber = result.ErrorBatchNumber,
-                    ErrorProcedure = result.Error == null ? null : result.Error.Procedure,
-                    ErrorMessage = result.Error == null ? null : result.Error.Message,
-                    TransactionOutcome = result.TransactionOutcome,
-                    SkipReason = result.SkipReason
-                };
+                return ToScriptRecord(result);
             }
 
             private static string Describe(ExecutionOverallStatus status)

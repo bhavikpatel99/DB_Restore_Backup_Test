@@ -75,6 +75,10 @@ namespace DatabaseBackupRestoreTool.UI.Models
                     return new StatusDisplay("PARTIAL SUCCESS", BadgeKind.Warning);
                 case ExecutionOverallStatus.Cancelled:
                     return new StatusDisplay("CANCELLED", BadgeKind.Neutral);
+                case ExecutionOverallStatus.Running:
+                    return new StatusDisplay("RUNNING", BadgeKind.Accent);
+                case ExecutionOverallStatus.Interrupted:
+                    return new StatusDisplay("INTERRUPTED", BadgeKind.Warning);
                 default:
                     return new StatusDisplay("NO SCRIPTS", BadgeKind.Neutral);
             }

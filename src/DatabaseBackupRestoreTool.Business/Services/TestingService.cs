@@ -50,6 +50,7 @@ namespace DatabaseBackupRestoreTool.Business.Services
         private readonly List<string> _localScripts = new List<string>();
         private readonly HashSet<TestPlan> _usedPlans = new HashSet<TestPlan>();
         private int _running;
+        private TestRunResult _lastResult;
 
         public TestingService(
             IActiveConnectionContext activeConnection,
@@ -94,6 +95,8 @@ namespace DatabaseBackupRestoreTool.Business.Services
         public event EventHandler RunningChanged;
 
         public bool IsRunning => Volatile.Read(ref _running) == 1;
+
+        public TestRunResult LastResult => Volatile.Read(ref _lastResult);
 
         // ------------------------------------------------------------------ target
 
@@ -1332,6 +1335,7 @@ namespace DatabaseBackupRestoreTool.Business.Services
             _logger.Information("Test run {TestRun} on {Server}/{Database}: {Status}, {Passed} passed, {Failed} failed, {Warnings} warnings, {Skipped} skipped",
                 result.TestRunId, result.ServerName, result.DatabaseName, result.Status, result.Passed, result.Failed, result.Warnings, result.Skipped);
             _session.Update(s => s.LastTestRunStatus = result.Status);
+            Volatile.Write(ref _lastResult, result);
             return result;
         }
 
@@ -1488,9 +1492,13 @@ namespace DatabaseBackupRestoreTool.Business.Services
                 Result = new TestRunResult
                 {
                     TestRunId = Guid.NewGuid(),
+                    Plan = plan,
                     ServerName = plan.ServerName,
                     DatabaseName = plan.DatabaseName,
-                    StartedUtc = owner._clock.UtcNow
+                    StartedUtc = owner._clock.UtcNow,
+                    ExecutedBy = owner._currentUser.UserName,
+                    MachineName = owner._currentUser.MachineName,
+                    AppVersion = owner._appVersion
                 };
             }
 
@@ -1610,7 +1618,7 @@ namespace DatabaseBackupRestoreTool.Business.Services
                 List<TestCaseOutcome> pending = _outcomes.Skip(_saved).ToList();
                 try
                 {
-                    await _owner._history.SaveResultsAsync(Result.TestRunId, pending.Select(ToRecord), CancellationToken.None).ConfigureAwait(false);
+                    await _owner._history.SaveResultsAsync(Result.TestRunId, pending.Select(ToTestCaseRecord), CancellationToken.None).ConfigureAwait(false);
                     _saved += pending.Count;
                 }
                 catch (Exception ex)
@@ -1639,28 +1647,29 @@ namespace DatabaseBackupRestoreTool.Business.Services
                     _owner._logger.Warning(ex, "Completing the test run failed");
                 }
             }
+        }
 
-            private static TestCaseRecord ToRecord(TestCaseOutcome outcome)
+        /// <summary>The history record of a test result (also used for reports of a run that was not saved).</summary>
+        internal static TestCaseRecord ToTestCaseRecord(TestCaseOutcome outcome)
+        {
+            return new TestCaseRecord
             {
-                return new TestCaseRecord
-                {
-                    Sequence = outcome.Sequence,
-                    Category = outcome.Category,
-                    TestName = outcome.Name,
-                    ObjectName = outcome.ObjectName,
-                    ScriptPath = outcome.ScriptPath,
-                    FileSha256 = outcome.FileSha256,
-                    Status = outcome.Status,
-                    Expected = outcome.Expected,
-                    Actual = outcome.Actual,
-                    StartedUtc = outcome.StartedUtc,
-                    DurationMs = outcome.Duration == TimeSpan.Zero ? (long?)null : (long)outcome.Duration.TotalMilliseconds,
-                    ErrorNumber = outcome.Error == null || outcome.Error.Number == 0 ? (int?)null : outcome.Error.Number,
-                    ErrorLine = outcome.ErrorLine,
-                    ErrorMessage = outcome.Error == null ? null : outcome.Error.Message,
-                    Details = outcome.Details
-                };
-            }
+                Sequence = outcome.Sequence,
+                Category = outcome.Category,
+                TestName = outcome.Name,
+                ObjectName = outcome.ObjectName,
+                ScriptPath = outcome.ScriptPath,
+                FileSha256 = outcome.FileSha256,
+                Status = outcome.Status,
+                Expected = outcome.Expected,
+                Actual = outcome.Actual,
+                StartedUtc = outcome.StartedUtc,
+                DurationMs = outcome.Duration == TimeSpan.Zero ? (long?)null : (long)outcome.Duration.TotalMilliseconds,
+                ErrorNumber = outcome.Error == null || outcome.Error.Number == 0 ? (int?)null : outcome.Error.Number,
+                ErrorLine = outcome.ErrorLine,
+                ErrorMessage = outcome.Error == null ? null : outcome.Error.Message,
+                Details = outcome.Details
+            };
         }
     }
 }

@@ -27,6 +27,12 @@ namespace DatabaseBackupRestoreTool.Data.Repositories
 
         /// <summary>Most recent successful execution of each script hash on the given server and database.</summary>
         Task<IReadOnlyList<PreviousScriptExecution>> FindPreviousExecutionsAsync(string serverName, string databaseName, IEnumerable<string> fileSha256, CancellationToken cancellationToken);
+
+        /// <summary>Sessions matching the criteria, newest first (schema version 8).</summary>
+        Task<IReadOnlyList<ExecutionSessionRecord>> SearchSessionsAsync(HistorySearchCriteria criteria, CancellationToken cancellationToken);
+
+        /// <summary>Servers and databases with execution or test history (schema version 8).</summary>
+        Task<HistoryFilterValues> GetFilterValuesAsync(CancellationToken cancellationToken);
     }
 
     public sealed class ExecutionHistoryRepository : IExecutionHistoryRepository
@@ -236,6 +242,70 @@ namespace DatabaseBackupRestoreTool.Data.Repositories
             }
 
             return results;
+        }
+
+        public async Task<IReadOnlyList<ExecutionSessionRecord>> SearchSessionsAsync(HistorySearchCriteria criteria, CancellationToken cancellationToken)
+        {
+            criteria = criteria ?? new HistorySearchCriteria();
+            var sessions = new List<ExecutionSessionRecord>();
+            using (SqlConnection connection = await _connectionFactory.OpenConnectionAsync(cancellationToken).ConfigureAwait(false))
+            using (SqlCommand command = connection.CreateStoredProcedureCommand("dbo.usp_ExecutionSession_Search"))
+            {
+                AddSearchParameters(command, criteria);
+                using (SqlDataReader reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false))
+                {
+                    while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+                    {
+                        sessions.Add(ReadSession(reader));
+                    }
+                }
+            }
+
+            return sessions;
+        }
+
+        public async Task<HistoryFilterValues> GetFilterValuesAsync(CancellationToken cancellationToken)
+        {
+            var servers = new List<string>();
+            var databases = new List<string>();
+            using (SqlConnection connection = await _connectionFactory.OpenConnectionAsync(cancellationToken).ConfigureAwait(false))
+            using (SqlCommand command = connection.CreateStoredProcedureCommand("dbo.usp_History_GetFilterValues"))
+            using (SqlDataReader reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false))
+            {
+                while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+                {
+                    servers.Add(reader.GetNullableString("ServerName"));
+                }
+
+                await reader.NextResultAsync(cancellationToken).ConfigureAwait(false);
+                while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+                {
+                    databases.Add(reader.GetNullableString("DatabaseName"));
+                }
+            }
+
+            return new HistoryFilterValues
+            {
+                Servers = servers.Where(v => !string.IsNullOrEmpty(v)).ToList(),
+                Databases = databases.Where(v => !string.IsNullOrEmpty(v)).ToList()
+            };
+        }
+
+        /// <summary>Parameters shared by usp_ExecutionSession_Search and usp_TestRun_Search; values are only ever passed as parameters.</summary>
+        internal static void AddSearchParameters(SqlCommand command, HistorySearchCriteria criteria)
+        {
+            command.AddInput("@ServerName", SqlDbType.NVarChar, Blank(Truncate(criteria.ServerName, 256)), 256);
+            command.AddInput("@DatabaseName", SqlDbType.NVarChar, Blank(Truncate(criteria.DatabaseName, 128)), 128);
+            command.AddInput("@OverallStatus", SqlDbType.NVarChar, criteria.OverallStatus.HasValue ? criteria.OverallStatus.Value.ToString() : null, 20);
+            command.AddInput("@FromUtc", SqlDbType.DateTime2, criteria.FromUtc);
+            command.AddInput("@ToUtc", SqlDbType.DateTime2, criteria.ToUtc);
+            command.AddInput("@Text", SqlDbType.NVarChar, Blank(Truncate(criteria.Text == null ? null : criteria.Text.Trim(), 200)), 200);
+            command.AddInput("@Top", SqlDbType.Int, Math.Max(1, Math.Min(HistorySearchCriteria.MaxTop, criteria.Top <= 0 ? HistorySearchCriteria.DefaultTop : criteria.Top)));
+        }
+
+        private static string Blank(string value)
+        {
+            return string.IsNullOrWhiteSpace(value) ? null : value;
         }
 
         private static readonly SqlMetaData[] LogRowMetaData =

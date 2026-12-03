@@ -26,6 +26,9 @@ namespace DatabaseBackupRestoreTool.Business.Interfaces
 
         bool IsRunning { get; }
 
+        /// <summary>The last completed run of this application session (also when it could not be saved), or null.</summary>
+        TestRunResult LastResult { get; }
+
         /// <summary>Databases of the active server, with production flags and the restores done with the tool.</summary>
         Task<OperationResult<TestingTarget>> LoadAsync(CancellationToken cancellationToken);
 

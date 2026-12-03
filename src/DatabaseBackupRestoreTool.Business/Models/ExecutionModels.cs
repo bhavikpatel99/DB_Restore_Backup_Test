@@ -224,5 +224,15 @@ namespace DatabaseBackupRestoreTool.Business.Models
 
         public string HistoryError { get; set; }
         public string Message { get; set; }
+
+        /// <summary>NotRequested, Succeeded or Failed (as stored in the history).</summary>
+        public string BackupStatus { get; set; } = "NotRequested";
+
+        /// <summary>NotApplicable, Succeeded or Failed: whether the scripts ran against a database restored with the tool.</summary>
+        public string RestoreStatus { get; set; } = "NotApplicable";
+
+        public string ExecutedBy { get; set; }
+        public string MachineName { get; set; }
+        public string AppVersion { get; set; }
     }
 }
