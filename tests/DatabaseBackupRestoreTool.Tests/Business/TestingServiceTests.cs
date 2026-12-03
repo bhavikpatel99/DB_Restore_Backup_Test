@@ -417,6 +417,24 @@ namespace DatabaseBackupRestoreTool.Tests.Business
         }
 
         [Test]
+        public void The_last_run_is_kept_for_the_reports_but_refused_runs_are_not()
+        {
+            Assert.That(_service.LastResult, Is.Null);
+            TestRunRequest request = Scripts("tests/02_delete_test.sql");
+            request.Isolation = TestIsolationMode.Commit;
+
+            TestRunResult refused = Run(Prepare(request));
+            Assert.That(refused.Message, Does.StartWith("Not confirmed"));
+            Assert.That(_service.LastResult, Is.Null, "a refused run is not a run");
+
+            TestRunResult result = Run(Prepare(Scripts("tests/01_candidate_tests.sql")));
+
+            Assert.That(_service.LastResult, Is.SameAs(result));
+            Assert.That(result.Plan, Is.Not.Null);
+            Assert.That(result.ExecutedBy, Is.EqualTo(@"CONTOSO\tester"));
+        }
+
+        [Test]
         public void A_plan_runs_only_once()
         {
             TestPlan plan = Prepare(Scripts("tests/02_delete_test.sql"));

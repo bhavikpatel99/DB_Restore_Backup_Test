@@ -47,10 +47,10 @@ Deploy-ApplicationDatabase.cmd SQL01\INSTANCE
 
 The scripts are idempotent and safe to run again. They create or upgrade the
 `DatabaseBackupRestoreTool` database, the tables, the stored procedures and the `DbToolApplication`
-role, and record the schema version (currently 7).
+role, and record the schema version (currently 8).
 
 Alternatively, execute the numbered scripts in SSMS in order: `000_CreateDatabase.sql`,
-`001_Phase1_CoreSchema.sql`, `002_Phase2_ConnectionProfiles.sql`, `003_Phase3_RepositoryProfiles.sql`, `004_Phase5_ExecutionHistory.sql`, `005_Phase6_BackupHistory.sql`, `006_Phase7_RestoreHistory.sql`, `007_Phase8_TestRuns.sql`. When you upgrade, run the scripts
+`001_Phase1_CoreSchema.sql`, `002_Phase2_ConnectionProfiles.sql`, `003_Phase3_RepositoryProfiles.sql`, `004_Phase5_ExecutionHistory.sql`, `005_Phase6_BackupHistory.sql`, `006_Phase7_RestoreHistory.sql`, `007_Phase8_TestRuns.sql`, `008_Phase9_Reporting.sql`. When you upgrade, run the scripts
 you haven't applied yet. Re-running all of them is also safe.
 
 ### Grant access (shared server)
@@ -148,6 +148,14 @@ must be entered again. The database rejects any password value that is not DPAPI
   execution, so tests and script execution never overlap on one database.
 - Never tested: `master`, `model`, `msdb`, `tempdb`, `distribution` and the tool's own application database.
 
+### Execution history and reports
+- The **Execution History** and **Reports** pages read the application database only (never the target servers).
+  `008_Phase9_Reporting.sql` grants `DbToolApplication` EXECUTE on the search procedures; no table permissions are needed.
+- Without an application database, only the runs of the current application session can be viewed and exported.
+- Exports are written where you choose in the save dialog (default: `ReportsFolder`). Each export is recorded in the
+  audit log with the file name only. Reports contain server, database, repository, user and script names, never
+  passwords, tokens or connection strings; store them like any other operational document.
+
 ### Executing scripts (target databases)
 - Scripts run with the login of the active connection (Database Connections). It needs the permissions
   the scripts require, for example `db_ddladmin` to create tables and procedures and `db_datawriter`
@@ -177,7 +185,7 @@ must be entered again. The database rejects any password value that is not DPAPI
 |---|---|
 | `%LOCALAPPDATA%\DatabaseBackupTool\DatabaseScripts` | Scripts downloaded from Git (see below) |
 | `%LOCALAPPDATA%\DatabaseBackupTool\Logs` | Application logs (secrets masked) |
-| `%LOCALAPPDATA%\DatabaseBackupTool\Reports` | Exported reports (Phase 9) |
+| `%LOCALAPPDATA%\DatabaseBackupTool\Reports` | Exported reports: the default folder of the export dialog (any folder can be chosen) |
 | `%LOCALAPPDATA%\DatabaseBackupTool\preferences.json` | Your choices: backup folder per server, backup before SQL execution (no secrets) |
 | Application database | Profiles, execution history (sessions, script results, logs), audit trail |
 

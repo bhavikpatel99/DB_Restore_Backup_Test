@@ -11,7 +11,7 @@ A Windows Forms desktop application (C#, .NET Framework 4.8) for developers and 
 7. test database objects
 8. produce execution reports (PDF, Excel, CSV, TXT)
 
-> **Status: Phase 8 of 10 delivered.**
+> **Status: Phase 9 of 10 delivered.**
 > - Phase 1: architecture, infrastructure, dashboard.
 > - Phase 2: SQL Server connections. Test Connection, Make Connection, saved profiles with
 >   DPAPI-protected passwords, switching between profiles, production detection.
@@ -32,6 +32,9 @@ A Windows Forms desktop application (C#, .NET Framework 4.8) for developers and 
 > - Phase 8: script testing. Test scripts with `-- @test` / `-- @expect` expected results, checks that the objects
 >   created by the scripts exist and that procedures, views, functions and triggers still compile, stored procedure
 >   tests, detailed pass/fail results; changes rolled back by default, destructive tests never run on production.
+> - Phase 9: execution history and reports. Search earlier script executions and test runs, view a report with the
+>   session details, every script or test with its timing, status, SQL error, batch and rows affected, and the
+>   detailed log, and export it to PDF, Excel, CSV or TXT (or the log alone to TXT).
 >
 > The other modules show placeholder pages until their phase is delivered.
 
@@ -68,3 +71,4 @@ A Windows Forms desktop application (C#, .NET Framework 4.8) for developers and 
 - [Phase 6 delivery notes](docs/Phase-6-Delivery.md): database backup
 - [Phase 7 delivery notes](docs/Phase-7-Delivery.md): database restore
 - [Phase 8 delivery notes](docs/Phase-8-Delivery.md): SQL script testing
+- [Phase 9 delivery notes](docs/Phase-9-Delivery.md): execution logs, history and reports

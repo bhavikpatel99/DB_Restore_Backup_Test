@@ -14,6 +14,10 @@ namespace DatabaseBackupRestoreTool.Common.Reporting
     public sealed class TextReportWriter
     {
         public const int PageWidth = 132;
+
+        /// <summary>Tables may be wider than the page: a file viewer scrolls, and narrow columns cut every value.</summary>
+        public const int TableWidth = 200;
+
         private const int MaxColumnWidth = 60;
         private readonly bool _logOnly;
 
@@ -113,24 +117,37 @@ namespace DatabaseBackupRestoreTool.Common.Reporting
             }
         }
 
-        /// <summary>Natural widths, shrunk in proportion to the column weights until the table fits the page.</summary>
+        /// <summary>
+        /// Natural widths; while the table is wider than <see cref="TableWidth"/>, the widest column loses a character
+        /// (no column becomes narrower than the longest word of its header).
+        /// </summary>
         internal static int[] ColumnWidths(ReportTableSection table, IList<string[]> cells)
         {
             int count = table.Columns.Count;
             var widths = new int[count];
+            var minimums = new int[count];
             for (int i = 0; i < count; i++)
             {
+                string header = table.Columns[i].Header ?? string.Empty;
+                minimums[i] = Math.Max(3, header.Split(' ').Max(w => w.Length));
                 int longest = cells.Count == 0 ? 0 : cells.Max(r => r[i].Split('\n').Max(l => l.Length));
-                widths[i] = Math.Max(3, Math.Min(MaxColumnWidth, Math.Max(table.Columns[i].Header.Length, longest)));
+                widths[i] = Math.Max(minimums[i], Math.Min(MaxColumnWidth, Math.Max(header.Length, longest)));
             }
 
-            int available = PageWidth - 2 * (count - 1);
-            float totalWeight = table.Columns.Sum(c => Math.Max(0.1f, c.Weight));
+            int available = TableWidth - (2 * (count - 1));
             while (widths.Sum() > available)
             {
-                // Shrink the column that exceeds its share the most.
-                int index = Enumerable.Range(0, count).OrderByDescending(i => widths[i] - available * Math.Max(0.1f, table.Columns[i].Weight) / totalWeight).First();
-                if (widths[index] <= 6)
+                int index = -1;
+                for (int i = 0; i < count; i++)
+                {
+                    if (widths[i] > minimums[i] && (index < 0 || widths[i] > widths[index]
+                                                    || (widths[i] == widths[index] && table.Columns[i].Weight < table.Columns[index].Weight)))
+                    {
+                        index = i;
+                    }
+                }
+
+                if (index < 0)
                 {
                     break;
                 }
@@ -181,6 +198,10 @@ namespace DatabaseBackupRestoreTool.Common.Reporting
             }
         }
 
+        private static readonly char[] PathSeparators = { '/', '\\' };
+
+        private static readonly char[] BreakAfter = { '/', '\\', '_', '-', '.', ',', ';' };
+
         internal static ReportColumnKind KindOf(object value)
         {
             return value is DateTime ? ReportColumnKind.DateTime : value is TimeSpan ? ReportColumnKind.Duration
@@ -206,7 +227,14 @@ namespace DatabaseBackupRestoreTool.Common.Reporting
                     int cut = rest.LastIndexOf(' ', width);
                     if (cut <= 0)
                     {
-                        cut = width;
+                        // A long word (a path, a name): break after its last separator, unless that leaves a very short line.
+                        int separator = rest.LastIndexOfAny(PathSeparators, width - 1);
+                        if (separator < width / 3)
+                        {
+                            separator = rest.LastIndexOfAny(BreakAfter, width - 1);
+                        }
+
+                        cut = separator >= width / 3 ? separator + 1 : width;
                     }
 
                     lines.Add(rest.Substring(0, cut).TrimEnd());

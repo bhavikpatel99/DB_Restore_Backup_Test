@@ -247,6 +247,21 @@ namespace DatabaseBackupRestoreTool.Tests.Business
         }
 
         [Test]
+        public void The_last_result_is_kept_for_the_reports()
+        {
+            Assert.That(_service.LastResult, Is.Null);
+
+            ExecutionSessionResult result = Execute(Prepare());
+
+            Assert.That(_service.LastResult, Is.SameAs(result));
+            Assert.That(result.ExecutedBy, Is.EqualTo(@"CONTOSO\tester"));
+            Assert.That(result.MachineName, Is.Not.Empty);
+            Assert.That(result.BackupStatus, Is.EqualTo("NotRequested"));
+            Assert.That(result.RestoreStatus, Is.EqualTo("NotApplicable"));
+            Assert.That(_history.Completed.Single().BackupStatus, Is.EqualTo(result.BackupStatus));
+        }
+
+        [Test]
         public void Results_and_log_are_saved_and_the_session_is_completed()
         {
             ExecutionSessionResult result = Execute(Prepare());
