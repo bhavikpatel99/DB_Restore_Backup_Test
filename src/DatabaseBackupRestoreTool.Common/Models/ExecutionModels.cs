@@ -126,6 +126,9 @@ namespace DatabaseBackupRestoreTool.Common.Models
 
         public IReadOnlyList<SqlScriptIssue> Issues { get; set; } = new SqlScriptIssue[0];
 
+        /// <summary>Objects created or dropped by the script, in order (tables, views, procedures, functions...).</summary>
+        public IReadOnlyList<ScriptObjectChange> Objects { get; set; } = new ScriptObjectChange[0];
+
         /// <summary>Name of the parser used for validation, for example "SQL Server 2022 (TSql160)".</summary>
         public string ParserName { get; set; }
 
@@ -180,6 +183,9 @@ namespace DatabaseBackupRestoreTool.Common.Models
         public int ResultSets { get; set; }
 
         public long RowsReturned { get; set; }
+
+        /// <summary>The first rows of each result set (at most 20 sets of 20 rows); used to compare expected and actual results.</summary>
+        public IReadOnlyList<SqlResultSetSample> ResultSetSamples { get; set; } = new SqlResultSetSample[0];
 
         public TimeSpan Duration { get; set; }
 

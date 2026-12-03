@@ -23,11 +23,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- Folder reserved for later phases (Phases 6-7: BackupRestore). -->
-    <Folder Include="BackupRestore\" />
-  </ItemGroup>
-
-  <ItemGroup>
     <InternalsVisibleTo Include="DatabaseBackupRestoreTool.Tests" />
   </ItemGroup>
 </Project>

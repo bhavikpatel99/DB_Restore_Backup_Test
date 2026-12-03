@@ -39,6 +39,8 @@ namespace DatabaseBackupRestoreTool.UI.Forms
             this.lblWarningsHeader = new System.Windows.Forms.Label();
             this.rtbWarnings = new System.Windows.Forms.RichTextBox();
             this.chkSkipPrevious = new System.Windows.Forms.CheckBox();
+            this.chkBackup = new System.Windows.Forms.CheckBox();
+            this.lblBackupInfo = new System.Windows.Forms.Label();
             this.chkAcknowledge = new System.Windows.Forms.CheckBox();
             this.pnlProduction = new System.Windows.Forms.Panel();
             this.txtConfirm = new System.Windows.Forms.TextBox();
@@ -63,19 +65,23 @@ namespace DatabaseBackupRestoreTool.UI.Forms
             this.tlpMain.Controls.Add(this.lblWarningsHeader, 0, 4);
             this.tlpMain.Controls.Add(this.rtbWarnings, 0, 5);
             this.tlpMain.Controls.Add(this.chkSkipPrevious, 0, 6);
-            this.tlpMain.Controls.Add(this.chkAcknowledge, 0, 7);
-            this.tlpMain.Controls.Add(this.pnlProduction, 0, 8);
-            this.tlpMain.Controls.Add(this.flpButtons, 0, 9);
+            this.tlpMain.Controls.Add(this.chkBackup, 0, 7);
+            this.tlpMain.Controls.Add(this.lblBackupInfo, 0, 8);
+            this.tlpMain.Controls.Add(this.chkAcknowledge, 0, 9);
+            this.tlpMain.Controls.Add(this.pnlProduction, 0, 10);
+            this.tlpMain.Controls.Add(this.flpButtons, 0, 11);
             this.tlpMain.Dock = System.Windows.Forms.DockStyle.Fill;
             this.tlpMain.Name = "tlpMain";
             this.tlpMain.Padding = new System.Windows.Forms.Padding(18, 12, 18, 8);
-            this.tlpMain.RowCount = 10;
+            this.tlpMain.RowCount = 12;
             this.tlpMain.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Absolute, 30F));
             this.tlpMain.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Absolute, 66F));
             this.tlpMain.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Absolute, 24F));
             this.tlpMain.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Percent, 42F));
             this.tlpMain.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Absolute, 28F));
             this.tlpMain.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Percent, 58F));
+            this.tlpMain.RowStyles.Add(new System.Windows.Forms.RowStyle());
+            this.tlpMain.RowStyles.Add(new System.Windows.Forms.RowStyle());
             this.tlpMain.RowStyles.Add(new System.Windows.Forms.RowStyle());
             this.tlpMain.RowStyles.Add(new System.Windows.Forms.RowStyle());
             this.tlpMain.RowStyles.Add(new System.Windows.Forms.RowStyle());
@@ -199,6 +205,26 @@ namespace DatabaseBackupRestoreTool.UI.Forms
             this.chkSkipPrevious.UseVisualStyleBackColor = true;
             this.chkSkipPrevious.CheckedChanged += new System.EventHandler(this.Input_Changed);
             //
+            // chkBackup
+            //
+            this.chkBackup.AutoSize = true;
+            this.chkBackup.Margin = new System.Windows.Forms.Padding(0, 6, 0, 0);
+            this.chkBackup.Name = "chkBackup";
+            this.chkBackup.TabIndex = 7;
+            this.chkBackup.Text = "&Back up the database before executing (full, copy-only, verified)";
+            this.chkBackup.UseVisualStyleBackColor = true;
+            this.chkBackup.CheckedChanged += new System.EventHandler(this.Input_Changed);
+            //
+            // lblBackupInfo
+            //
+            this.lblBackupInfo.AutoSize = true;
+            this.lblBackupInfo.Font = new System.Drawing.Font("Segoe UI", 8.25F);
+            this.lblBackupInfo.Margin = new System.Windows.Forms.Padding(18, 0, 0, 0);
+            this.lblBackupInfo.MaximumSize = new System.Drawing.Size(740, 0);
+            this.lblBackupInfo.Name = "lblBackupInfo";
+            this.lblBackupInfo.TabIndex = 8;
+            this.lblBackupInfo.UseMnemonic = false;
+            //
             // chkAcknowledge
             //
             this.chkAcknowledge.AutoSize = true;
@@ -311,6 +337,8 @@ namespace DatabaseBackupRestoreTool.UI.Forms
         private System.Windows.Forms.Label lblWarningsHeader;
         private System.Windows.Forms.RichTextBox rtbWarnings;
         private System.Windows.Forms.CheckBox chkSkipPrevious;
+        private System.Windows.Forms.CheckBox chkBackup;
+        private System.Windows.Forms.Label lblBackupInfo;
         private System.Windows.Forms.CheckBox chkAcknowledge;
         private System.Windows.Forms.Panel pnlProduction;
         private System.Windows.Forms.TextBox txtConfirm;

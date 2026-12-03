@@ -183,6 +183,25 @@ namespace DatabaseBackupRestoreTool.UI.Controls
             return End(rtf);
         }
 
+        /// <summary>Check results: level 0 ok (green tick), 1 information, 2 warning (orange), 3 error (red).</summary>
+        public static string Checks(IEnumerable<KeyValuePair<int, string>> items)
+        {
+            var rtf = Begin();
+            rtf.Append(@"\f1\fs17 ");
+            foreach (KeyValuePair<int, string> item in items)
+            {
+                int color = item.Key == 0 ? CComment : item.Key == 2 ? CWarning : item.Key == 3 ? CString : CMuted;
+                string symbol = item.Key == 0 ? "\u2714" : item.Key == 2 ? "\u26A0" : item.Key == 3 ? "\u2716" : "\u2139";
+                rtf.Append(@"\cf").Append(color).Append(item.Key == 3 ? @"\b " : " ");
+                Escape(rtf, symbol + "  ");
+                rtf.Append(@"\cf").Append(item.Key == 1 ? CMuted : CText).Append(' ');
+                Escape(rtf, item.Value);
+                rtf.Append(item.Key == 3 ? @"\b0" : string.Empty).Append(@"\par").Append('\n');
+            }
+
+            return End(rtf);
+        }
+
         private static string FormatLogPrefix(ExecutionLogRecord entry)
         {
             string level = entry.Level == ExecutionLogLevel.Output ? "OUT " : entry.Level == ExecutionLogLevel.Information ? "INFO" : entry.Level == ExecutionLogLevel.Warning ? "WARN" : "ERR ";

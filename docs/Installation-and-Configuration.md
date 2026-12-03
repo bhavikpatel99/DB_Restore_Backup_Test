@@ -47,10 +47,10 @@ Deploy-ApplicationDatabase.cmd SQL01\INSTANCE
 
 The scripts are idempotent and safe to run again. They create or upgrade the
 `DatabaseBackupRestoreTool` database, the tables, the stored procedures and the `DbToolApplication`
-role, and record the schema version (currently 4).
+role, and record the schema version (currently 7).
 
 Alternatively, execute the numbered scripts in SSMS in order: `000_CreateDatabase.sql`,
-`001_Phase1_CoreSchema.sql`, `002_Phase2_ConnectionProfiles.sql`, `003_Phase3_RepositoryProfiles.sql`, `004_Phase5_ExecutionHistory.sql`. When you upgrade, run the scripts
+`001_Phase1_CoreSchema.sql`, `002_Phase2_ConnectionProfiles.sql`, `003_Phase3_RepositoryProfiles.sql`, `004_Phase5_ExecutionHistory.sql`, `005_Phase6_BackupHistory.sql`, `006_Phase7_RestoreHistory.sql`, `007_Phase8_TestRuns.sql`. When you upgrade, run the scripts
 you haven't applied yet. Re-running all of them is also safe.
 
 ### Grant access (shared server)
@@ -103,6 +103,51 @@ Connection profiles are stored in the application database per Windows user. Sav
 encrypted with Windows DPAPI for that user. On another computer, or as another user, the password
 must be entered again. The database rejects any password value that is not DPAPI-protected.
 
+### Backups (target servers)
+- **Backup files are written by the SQL Server service**, not by this application. The folder is a
+  folder **on the SQL Server computer** (for example `D:\Backups`, a share such as
+  `\\fileserver\backups`, or `/var/opt/mssql/backup` on Linux). The SQL Server service account
+  (for example `NT Service\MSSQLSERVER`) needs Modify permission on it. For a network share, use a
+  domain account or the computer account of the SQL Server.
+- Permissions of the login:
+  - Backups need **BACKUP DATABASE** / **BACKUP LOG** (`db_backupoperator`, `db_owner` or `sysadmin`).
+  - Verification (`RESTORE VERIFYONLY`) needs **CREATE DATABASE**. Without it, backups are reported as
+    "not verified".
+  - Optional: **VIEW SERVER STATE** shows the free space of the destination and the service account.
+  - Optional: reading `msdb` lists the server's backup history.
+- The page proposes the instance's default backup folder, then the last folder you used on that server
+  (kept per Windows user in `%LOCALAPPDATA%\DatabaseBackupTool\preferences.json`).
+- Existing files are never overwritten: each backup gets a new timestamped name, and a name that already
+  exists is refused.
+
+### Restores (target servers)
+- **Backup files are read by the SQL Server service**: the path is a path **on the SQL Server computer**,
+  and the service account needs read permission on the file and its folder (on a share: a domain account
+  or the computer account). New database files are created by the service in the instance's default
+  data and log folders (or the paths you enter), so it needs write permission there.
+- Permissions of the login:
+  - Restoring into a **new** database needs **CREATE DATABASE** (for example the `dbcreator` server role).
+  - **Replacing** an existing database needs `sysadmin` or `dbcreator`, or ownership of that database.
+  - Reading backup files (`RESTORE HEADERONLY`, `FILELISTONLY`, `VERIFYONLY`) needs CREATE DATABASE as well.
+  - The integrity check (`DBCC CHECKDB`) needs `db_owner` in the restored database or `sysadmin`; without it
+    the result is "not verified".
+  - Optional: **VIEW SERVER STATE** counts other sessions and shows free space; **VIEW ANY DEFINITION**
+    (or CREATE DATABASE) shows the files of other databases for conflict checks.
+- Replacing a database takes a full, copy-only safety backup first (to the backup folder used on the
+  Backup page or the instance default), so the backup permissions above apply as well.
+- The tool never restores `master`, `model`, `msdb`, `tempdb`, `distribution` or its own application database.
+
+### Testing (target servers)
+- Tests run with the login of the active connection against the database chosen on the Script Testing page
+  (by default a copy restored with the tool). The login needs the permissions the test scripts use (for example
+  `db_datareader`, `db_datawriter`, EXECUTE on the procedures).
+- Object, compile and reference checks read metadata only: they need **VIEW DEFINITION** on the test database
+  (included in `db_owner`). Without it the checks report what they could not read.
+- Test scripts and procedure tests run inside a transaction that is rolled back, unless you choose to keep the
+  changes (never for production databases). A test run takes the same exclusive application lock as script
+  execution, so tests and script execution never overlap on one database.
+- Never tested: `master`, `model`, `msdb`, `tempdb`, `distribution` and the tool's own application database.
+
 ### Executing scripts (target databases)
 - Scripts run with the login of the active connection (Database Connections). It needs the permissions
   the scripts require, for example `db_ddladmin` to create tables and procedures and `db_datawriter`
@@ -133,6 +178,7 @@ must be entered again. The database rejects any password value that is not DPAPI
 | `%LOCALAPPDATA%\DatabaseBackupTool\DatabaseScripts` | Scripts downloaded from Git (see below) |
 | `%LOCALAPPDATA%\DatabaseBackupTool\Logs` | Application logs (secrets masked) |
 | `%LOCALAPPDATA%\DatabaseBackupTool\Reports` | Exported reports (Phase 9) |
+| `%LOCALAPPDATA%\DatabaseBackupTool\preferences.json` | Your choices: backup folder per server, backup before SQL execution (no secrets) |
 | Application database | Profiles, execution history (sessions, script results, logs), audit trail |
 
 ### Downloaded scripts

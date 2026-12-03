@@ -55,6 +55,7 @@ namespace DatabaseBackupRestoreTool.Business.Services
         private readonly IClock _clock;
         private readonly IAppLogger _logger;
         private readonly string _appVersion;
+        private readonly IBackupService _backup;
         private readonly HashSet<Guid> _executedPlans = new HashSet<Guid>();
         private int _running;
         private ExecutionSessionResult _lastResult;
@@ -72,7 +73,8 @@ namespace DatabaseBackupRestoreTool.Business.Services
             ICurrentUserService currentUser,
             IClock clock,
             IAppLogger logger,
-            AppRuntimeInfo runtime = null)
+            AppRuntimeInfo runtime = null,
+            IBackupService backup = null)
         {
             _activeConnection = Guard.NotNull(activeConnection, nameof(activeConnection));
             _workspace = Guard.NotNull(workspace, nameof(workspace));
@@ -87,6 +89,7 @@ namespace DatabaseBackupRestoreTool.Business.Services
             _clock = Guard.NotNull(clock, nameof(clock));
             _logger = Guard.NotNull(logger, nameof(logger)).ForContext<ScriptExecutionService>();
             _appVersion = runtime == null ? null : runtime.Version;
+            _backup = backup;
         }
 
         public event EventHandler RunningChanged;
@@ -170,6 +173,7 @@ namespace DatabaseBackupRestoreTool.Business.Services
             plan.Scripts = scripts;
             var warnings = new List<ExecutionWarning>();
             plan.HistoryAvailable = await CheckHistoryAsync(plan, warnings, cancellationToken).ConfigureAwait(false);
+            await PrepareBackupAsync(plan, connection, cancellationToken).ConfigureAwait(false);
             plan.Warnings = BuildWarnings(plan, connection, workspace, warnings);
             _logger.Information("Prepared {Mode} of {Count} script(s) ({Batches} batches) for {Server}/{Database}: {Warnings} warning(s), {Previous} previously executed",
                 request.Mode, scripts.Count, plan.TotalBatches, plan.ServerName, plan.DatabaseName, plan.Warnings.Count, plan.PreviouslyExecutedCount);
@@ -348,7 +352,10 @@ namespace DatabaseBackupRestoreTool.Business.Services
                 {
                     Level = plan.IsProduction ? ExecutionWarningLevel.Attention : ExecutionWarningLevel.Information,
                     Title = "No backup was taken in this session",
-                    Detail = "Consider a full backup of " + plan.DatabaseName + " before running scripts, so the database can be restored if needed."
+                    Detail = plan.BackupAvailable
+                        ? "Tick 'Back up the database before executing' below to take a full, copy-only backup of " + plan.DatabaseName + " first, or take a backup on the Database Backup page."
+                        : "Take a full backup of " + plan.DatabaseName + " on the Database Backup page first, so the database can be restored if needed."
+                          + (string.IsNullOrEmpty(plan.BackupUnavailableReason) ? string.Empty : " (" + plan.BackupUnavailableReason + ")")
                 });
             }
 
@@ -445,6 +452,11 @@ namespace DatabaseBackupRestoreTool.Business.Services
                 return "The warnings have not been acknowledged.";
             }
 
+            if (confirmation.CreateBackup && !plan.BackupAvailable)
+            {
+                return "A backup before execution is not possible: " + plan.BackupUnavailableReason;
+            }
+
             if (plan.IsProduction && !string.Equals((confirmation.TypedConfirmation ?? string.Empty).Trim(), plan.DatabaseName, StringComparison.OrdinalIgnoreCase))
             {
                 return "Type the database name '" + plan.DatabaseName + "' to confirm execution on a production database.";
@@ -516,7 +528,10 @@ namespace DatabaseBackupRestoreTool.Business.Services
                     plan.CommitSha, plan.Request.FailurePolicy, plan.Request.TransactionMode)).ConfigureAwait(false);
                 session.Report(ExecutionProgressKind.SessionStarted, null);
 
-                // 3. Run the scripts in order.
+                // 3. Optional backup before the first script; no script runs if it fails.
+                bool backupFailed = confirmation.CreateBackup && !await RunBackupAsync(session, cancellationToken).ConfigureAwait(false);
+
+                // 4. Run the scripts in order.
                 bool stopAfterFailure = false;
                 foreach (ScriptRunResult result in session.Results)
                 {
@@ -525,6 +540,10 @@ namespace DatabaseBackupRestoreTool.Business.Services
                     if (cancellationToken.IsCancellationRequested)
                     {
                         skipReason = "Not executed: the execution was cancelled.";
+                    }
+                    else if (backupFailed)
+                    {
+                        skipReason = "Not executed: the backup before execution did not complete.";
                     }
                     else if (stopAfterFailure)
                     {
@@ -561,7 +580,7 @@ namespace DatabaseBackupRestoreTool.Business.Services
                 }
             }
 
-            // 4. Outcome.
+            // 5. Outcome.
             bool cancelled = cancellationToken.IsCancellationRequested;
             ExecutionSessionResult outcome = session.Complete(cancelled, _clock.UtcNow);
             session.Log(outcome.Failed > 0 ? ExecutionLogLevel.Error : ExecutionLogLevel.Information, null, outcome.Message);
@@ -587,6 +606,92 @@ namespace DatabaseBackupRestoreTool.Business.Services
             Volatile.Write(ref _lastResult, outcome);
             session.Report(ExecutionProgressKind.SessionCompleted, null);
             return outcome;
+        }
+
+        private async Task PrepareBackupAsync(ExecutionPlan plan, ActiveConnection connection, CancellationToken cancellationToken)
+        {
+            if (_backup == null)
+            {
+                plan.BackupUnavailableReason = "backups are not available in this configuration";
+                return;
+            }
+
+            if (connection.ServerInfo != null && !connection.ServerInfo.CanBackupDatabase)
+            {
+                plan.BackupUnavailableReason = "the login has no BACKUP DATABASE permission on " + plan.DatabaseName;
+                return;
+            }
+
+            plan.BackupFolder = await _backup.GetPreExecutionFolderAsync(cancellationToken).ConfigureAwait(false);
+            if (string.IsNullOrEmpty(plan.BackupFolder))
+            {
+                plan.BackupUnavailableReason = "no backup folder is known for this server; set one on the Database Backup page";
+                return;
+            }
+
+            plan.BackupAvailable = true;
+            plan.BackupFileName = _backup.SuggestFileName(plan.DatabaseName, BackupType.Full, BackupPurpose.PreExecution);
+            plan.BackupRecommended = plan.IsProduction || _backup.BackupBeforeExecution;
+        }
+
+        /// <summary>Full, copy-only, verified backup before the first script. Returns false when the scripts must not run.</summary>
+        private async Task<bool> RunBackupAsync(SessionRun session, CancellationToken cancellationToken)
+        {
+            ExecutionPlan plan = session.Plan;
+            session.Log(ExecutionLogLevel.Information, null, "Backing up " + plan.DatabaseName + " before execution (full, copy-only, with checksum) to " + plan.BackupFolder + "...");
+            int lastLogged = -1;
+            var progress = new InlineProgress<BackupProgress>(p =>
+            {
+                if (p.Percent.HasValue && p.Stage == "Backing up")
+                {
+                    if (p.Percent.Value >= lastLogged + 25 || p.Percent.Value == 100)
+                    {
+                        lastLogged = p.Percent.Value;
+                        session.Log(ExecutionLogLevel.Information, null, "Backup " + p.Percent.Value + "% done.");
+                    }
+                }
+            });
+
+            BackupResult backup;
+            try
+            {
+                backup = await _backup.BackupBeforeExecutionAsync(plan.DatabaseName, plan.BackupFolder, session.HistoryStarted ? session.Id : (Guid?)null, progress, cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (!(ex is OutOfMemoryException))
+            {
+                _logger.Warning(ex, "The backup before execution failed unexpectedly");
+                backup = new BackupResult { Status = BackupStatus.Failed, DatabaseName = plan.DatabaseName, Message = "The backup FAILED: " + FirstLine(ex.Message) };
+            }
+
+            session.Backup = backup;
+            if (session.BackupUsable)
+            {
+                session.Log(ExecutionLogLevel.Information, null, "Backup before execution completed: " + backup.FilePath
+                    + (backup.SizeBytes.HasValue ? " (" + FormatHelper.FormatBytes(backup.SizeBytes.Value) + ")" : string.Empty) + ". " + backup.VerificationMessage);
+                return true;
+            }
+
+            session.Log(ExecutionLogLevel.Error, null, (backup.Status == BackupStatus.Cancelled ? "The backup before execution was cancelled." : backup.Succeeded
+                    ? "The backup before execution could not be verified: " + backup.VerificationMessage
+                    : backup.Message + (string.IsNullOrEmpty(backup.Hint) ? string.Empty : " " + backup.Hint))
+                + " No script was executed.");
+            return false;
+        }
+
+        /// <summary>Reports synchronously on the calling thread (no synchronization context).</summary>
+        private sealed class InlineProgress<T> : IProgress<T>
+        {
+            private readonly Action<T> _handler;
+
+            public InlineProgress(Action<T> handler)
+            {
+                _handler = handler;
+            }
+
+            public void Report(T value)
+            {
+                _handler(value);
+            }
         }
 
         private async Task RunScriptAsync(SessionRun session, PlannedScript script, ScriptRunResult result, string connectionString, CancellationToken cancellationToken)
@@ -926,6 +1031,22 @@ namespace DatabaseBackupRestoreTool.Business.Services
         }
 
         /// <summary>State of one running session: results, log, progress and persistence.</summary>
+        /// <summary>
+        /// Whether the scripts ran against a database restored with the tool in this application session (for example a
+        /// test copy): Succeeded / Failed, else NotApplicable.
+        /// </summary>
+        internal static string RestoreStatusOf(SessionState session, ExecutionPlan plan)
+        {
+            if (session == null || plan == null || !session.LastRestoreStatus.HasValue
+                || !string.Equals(session.LastRestoreDatabase, plan.DatabaseName, StringComparison.OrdinalIgnoreCase)
+                || !string.Equals(session.LastRestoreServer, plan.ServerName, StringComparison.OrdinalIgnoreCase))
+            {
+                return "NotApplicable";
+            }
+
+            return session.LastRestoreStatus.Value == RestoreStatus.Succeeded ? "Succeeded" : "Failed";
+        }
+
         private sealed class SessionRun
         {
             private readonly ScriptExecutionService _owner;
@@ -959,6 +1080,12 @@ namespace DatabaseBackupRestoreTool.Business.Services
             public DateTime StartedUtc { get; }
             public List<ScriptRunResult> Results { get; }
             public bool HistoryStarted { get; set; }
+
+            /// <summary>The backup before execution (null when none was requested).</summary>
+            public BackupResult Backup { get; set; }
+
+            /// <summary>The backup completed and its verification did not fail.</summary>
+            public bool BackupUsable => Backup != null && Backup.Succeeded && Backup.Verification != BackupVerificationStatus.Failed;
             public string HistoryError { get; private set; }
             public int CompletedScripts { get; set; }
             public int CompletedBatches { get; set; }
@@ -1064,9 +1191,16 @@ namespace DatabaseBackupRestoreTool.Business.Services
                     Started = true,
                     StartedUtc = StartedUtc,
                     CompletedUtc = completedUtc,
-                    Scripts = Results
+                    Scripts = Results,
+                    Backup = Backup
                 };
                 outcome.OverallStatus = DetermineOverallStatus(outcome.Passed, outcome.Failed, cancelled);
+                if (Backup != null && !BackupUsable && outcome.OverallStatus == ExecutionOverallStatus.NoScripts)
+                {
+                    // Nothing ran because the backup before execution did not complete.
+                    outcome.OverallStatus = ExecutionOverallStatus.Failed;
+                }
+
                 outcome.Message = string.Format(CultureInfo.CurrentCulture, "Execution {0}: {1} passed, {2} failed, {3} skipped of {4} script(s) in {5}.",
                     Describe(outcome.OverallStatus), outcome.Passed, outcome.Failed, outcome.Skipped, Results.Count, FormatHelper.FormatDuration(outcome.Duration));
                 return outcome;
@@ -1087,6 +1221,9 @@ namespace DatabaseBackupRestoreTool.Business.Services
                             FailedScripts = outcome.Failed,
                             SkippedScripts = outcome.Skipped,
                             StatusMessage = outcome.Message,
+                            BackupStatus = Backup == null ? "NotRequested" : BackupUsable ? "Succeeded" : "Failed",
+                            BackupFile = Backup == null ? null : Backup.FilePath,
+                            RestoreStatus = RestoreStatusOf(_owner._session.GetSnapshot(), Plan),
                             CompletedUtc = outcome.CompletedUtc
                         }, CancellationToken.None).ConfigureAwait(false);
                     }

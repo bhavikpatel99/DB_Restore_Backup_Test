@@ -11,7 +11,7 @@ A Windows Forms desktop application (C#, .NET Framework 4.8) for developers and 
 7. test database objects
 8. produce execution reports (PDF, Excel, CSV, TXT)
 
-> **Status: Phase 5 of 10 delivered.**
+> **Status: Phase 8 of 10 delivered.**
 > - Phase 1: architecture, infrastructure, dashboard.
 > - Phase 2: SQL Server connections. Test Connection, Make Connection, saved profiles with
 >   DPAPI-protected passwords, switching between profiles, production detection.
@@ -23,6 +23,15 @@ A Windows Forms desktop application (C#, .NET Framework 4.8) for developers and 
 > - Phase 5: execution engine. Run Selected / Run All after a review with explicit confirmation, GO batches,
 >   configurable order, Stop on First Failure / Continue on Failure, optional transaction per script,
 >   Stop Execution, live status and log, execution history with duplicate detection.
+> - Phase 6: database backups. Full, Differential and Transaction log backups to a folder on the SQL Server
+>   computer, with checks done by SQL Server, progress, checksum and verification, existing backups, and an
+>   optional verified backup before every script execution.
+> - Phase 7: database restores. Read and verify backup files, restore preferably to a separate test database
+>   (`RecruitmentDB` → `RecruitmentDB_Test`), explicit typed confirmation before a database is replaced,
+>   production protection with a forced safety backup, progress, and verification of the restored database.
+> - Phase 8: script testing. Test scripts with `-- @test` / `-- @expect` expected results, checks that the objects
+>   created by the scripts exist and that procedures, views, functions and triggers still compile, stored procedure
+>   tests, detailed pass/fail results; changes rolled back by default, destructive tests never run on production.
 >
 > The other modules show placeholder pages until their phase is delivered.
 
@@ -56,3 +65,6 @@ A Windows Forms desktop application (C#, .NET Framework 4.8) for developers and 
 - [Phase 3 delivery notes](docs/Phase-3-Delivery.md): GitHub repository and branch selection
 - [Phase 4 delivery notes](docs/Phase-4-Delivery.md): SQL script download and local folder management
 - [Phase 5 delivery notes](docs/Phase-5-Delivery.md): SQL script execution engine
+- [Phase 6 delivery notes](docs/Phase-6-Delivery.md): database backup
+- [Phase 7 delivery notes](docs/Phase-7-Delivery.md): database restore
+- [Phase 8 delivery notes](docs/Phase-8-Delivery.md): SQL script testing
