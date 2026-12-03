@@ -20,6 +20,7 @@ sqlcmd -S "%SERVER%" -E -b -I -d master -i "%HERE%003_Phase3_RepositoryProfiles.
 sqlcmd -S "%SERVER%" -E -b -I -d master -i "%HERE%004_Phase5_ExecutionHistory.sql" || goto :failed
 sqlcmd -S "%SERVER%" -E -b -I -d master -i "%HERE%005_Phase6_BackupHistory.sql" || goto :failed
 sqlcmd -S "%SERVER%" -E -b -I -d master -i "%HERE%006_Phase7_RestoreHistory.sql" || goto :failed
+sqlcmd -S "%SERVER%" -E -b -I -d master -i "%HERE%007_Phase8_TestRuns.sql" || goto :failed
 
 echo.
 echo Application database deployed successfully.

@@ -152,20 +152,11 @@ namespace DatabaseBackupRestoreTool.Data.SqlServer
                         command.CommandTimeout = Math.Max(0, timeoutSeconds);
                         using (SqlDataReader reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false))
                         {
-                            do
+                            outcome.ResultSetSamples = await SqlResultCapture.ReadAsync(reader, cancellationToken, (rows, sets) =>
                             {
-                                if (reader.FieldCount > 0)
-                                {
-                                    outcome.ResultSets++;
-                                }
-
-                                while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
-                                {
-                                    outcome.RowsReturned++;
-                                }
-                            }
-                            while (await reader.NextResultAsync(cancellationToken).ConfigureAwait(false));
-
+                                outcome.RowsReturned = rows;
+                                outcome.ResultSets = sets;
+                            }).ConfigureAwait(false);
                             reader.Close();
                             outcome.RowsAffected = reader.RecordsAffected >= 0 ? reader.RecordsAffected : (long?)null;
                         }

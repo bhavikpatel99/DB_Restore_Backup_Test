@@ -47,10 +47,10 @@ Deploy-ApplicationDatabase.cmd SQL01\INSTANCE
 
 The scripts are idempotent and safe to run again. They create or upgrade the
 `DatabaseBackupRestoreTool` database, the tables, the stored procedures and the `DbToolApplication`
-role, and record the schema version (currently 6).
+role, and record the schema version (currently 7).
 
 Alternatively, execute the numbered scripts in SSMS in order: `000_CreateDatabase.sql`,
-`001_Phase1_CoreSchema.sql`, `002_Phase2_ConnectionProfiles.sql`, `003_Phase3_RepositoryProfiles.sql`, `004_Phase5_ExecutionHistory.sql`, `005_Phase6_BackupHistory.sql`, `006_Phase7_RestoreHistory.sql`. When you upgrade, run the scripts
+`001_Phase1_CoreSchema.sql`, `002_Phase2_ConnectionProfiles.sql`, `003_Phase3_RepositoryProfiles.sql`, `004_Phase5_ExecutionHistory.sql`, `005_Phase6_BackupHistory.sql`, `006_Phase7_RestoreHistory.sql`, `007_Phase8_TestRuns.sql`. When you upgrade, run the scripts
 you haven't applied yet. Re-running all of them is also safe.
 
 ### Grant access (shared server)
@@ -136,6 +136,17 @@ must be entered again. The database rejects any password value that is not DPAPI
 - Replacing a database takes a full, copy-only safety backup first (to the backup folder used on the
   Backup page or the instance default), so the backup permissions above apply as well.
 - The tool never restores `master`, `model`, `msdb`, `tempdb`, `distribution` or its own application database.
+
+### Testing (target servers)
+- Tests run with the login of the active connection against the database chosen on the Script Testing page
+  (by default a copy restored with the tool). The login needs the permissions the test scripts use (for example
+  `db_datareader`, `db_datawriter`, EXECUTE on the procedures).
+- Object, compile and reference checks read metadata only: they need **VIEW DEFINITION** on the test database
+  (included in `db_owner`). Without it the checks report what they could not read.
+- Test scripts and procedure tests run inside a transaction that is rolled back, unless you choose to keep the
+  changes (never for production databases). A test run takes the same exclusive application lock as script
+  execution, so tests and script execution never overlap on one database.
+- Never tested: `master`, `model`, `msdb`, `tempdb`, `distribution` and the tool's own application database.
 
 ### Executing scripts (target databases)
 - Scripts run with the login of the active connection (Database Connections). It needs the permissions

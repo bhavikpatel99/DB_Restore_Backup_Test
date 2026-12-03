@@ -61,6 +61,8 @@
     <Compile Update="Forms\DatabaseRestoreForm.Designer.cs" DependentUpon="DatabaseRestoreForm.cs" />
     <Compile Update="Forms\BackupPickerDialog.cs" SubType="Form" />
     <Compile Update="Forms\BackupPickerDialog.Designer.cs" DependentUpon="BackupPickerDialog.cs" />
+    <Compile Update="Forms\SqlScriptTestingForm.cs" SubType="Form" />
+    <Compile Update="Forms\SqlScriptTestingForm.Designer.cs" DependentUpon="SqlScriptTestingForm.cs" />
     <Compile Update="Forms\ModulePlaceholderForm.Designer.cs" DependentUpon="ModulePlaceholderForm.cs" />
     <Compile Update="Controls\*.cs" SubType="Component" />
     <Compile Update="Controls\NativeMethods.cs" SubType="Code" />

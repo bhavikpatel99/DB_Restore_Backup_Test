@@ -30,6 +30,8 @@ namespace DatabaseBackupRestoreTool.Data.DependencyInjection
             services.AddSingleton<IBackupHistoryRepository, BackupHistoryRepository>();
             services.AddSingleton<ISqlRestoreOperations, SqlRestoreOperations>();
             services.AddSingleton<IRestoreHistoryRepository, RestoreHistoryRepository>();
+            services.AddSingleton<ISqlObjectInspector, SqlObjectInspector>();
+            services.AddSingleton<ITestRunRepository, TestRunRepository>();
             services.AddSingleton<IUserPreferencesStore, UserPreferencesStore>();
             return services;
         }

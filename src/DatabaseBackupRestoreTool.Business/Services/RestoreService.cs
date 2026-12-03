@@ -1098,12 +1098,7 @@ namespace DatabaseBackupRestoreTool.Business.Services
         /// </summary>
         private ProductionAssessment AssessTarget(ConnectionSettings settings, string targetDatabase)
         {
-            ConnectionSettings candidate = settings.Clone();
-            candidate.DatabaseName = targetDatabase;
-            candidate.ProfileName = null;
-            bool profileDatabase = string.Equals(settings.DatabaseName, targetDatabase, StringComparison.OrdinalIgnoreCase);
-            candidate.Environment = profileDatabase ? settings.Environment : DatabaseEnvironment.Development;
-            return _productionDetector.Assess(candidate);
+            return _productionDetector.AssessDatabase(settings, targetDatabase);
         }
 
         private ProductionAssessment AssessServer(ConnectionSettings settings)

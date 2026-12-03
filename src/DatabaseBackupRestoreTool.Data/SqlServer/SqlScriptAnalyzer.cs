@@ -68,11 +68,13 @@ namespace DatabaseBackupRestoreTool.Data.SqlServer
                         "The script is larger than {0} MB, so its statements were not validated before execution.", MaxAnalyzedChars / (1024 * 1024))
                 });
             }
-            else
+
+            var objects = new List<ScriptObjectChange>();
+            if (batches.Count > 0 && text.Length <= MaxAnalyzedChars)
             {
                 foreach (SqlBatch batch in batches)
                 {
-                    AnalyzeBatch(batch, parser, issues);
+                    AnalyzeBatch(batch, parser, issues, objects);
                 }
             }
 
@@ -80,6 +82,7 @@ namespace DatabaseBackupRestoreTool.Data.SqlServer
             {
                 Batches = batches,
                 Issues = Limit(issues),
+                Objects = objects,
                 ParserName = DescribeParser(parser)
             };
         }
@@ -300,7 +303,7 @@ namespace DatabaseBackupRestoreTool.Data.SqlServer
 
         // ------------------------------------------------------------------ statement analysis
 
-        private static void AnalyzeBatch(SqlBatch batch, TSqlParser parser, List<SqlScriptIssue> issues)
+        private static void AnalyzeBatch(SqlBatch batch, TSqlParser parser, List<SqlScriptIssue> issues, List<ScriptObjectChange> objects)
         {
             IList<ParseError> errors;
             TSqlFragment fragment;
@@ -328,6 +331,178 @@ namespace DatabaseBackupRestoreTool.Data.SqlServer
             if (fragment != null)
             {
                 fragment.Accept(new StatementVisitor(batch, issues));
+                fragment.Accept(new ObjectVisitor(batch, objects));
+            }
+        }
+
+        /// <summary>Collects the objects a batch creates (CREATE, CREATE OR ALTER, ALTER) or drops, in script order.</summary>
+        private sealed class ObjectVisitor : TSqlFragmentVisitor
+        {
+            private readonly SqlBatch _batch;
+            private readonly List<ScriptObjectChange> _objects;
+
+            public ObjectVisitor(SqlBatch batch, List<ScriptObjectChange> objects)
+            {
+                _batch = batch;
+                _objects = objects;
+            }
+
+            public override void Visit(CreateTableStatement node)
+            {
+                Add(node, SqlObjectType.Table, node.SchemaObjectName, false);
+            }
+
+            public override void Visit(ViewStatementBody node)
+            {
+                Add(node, SqlObjectType.View, node.SchemaObjectName, false);
+            }
+
+            public override void Visit(ProcedureStatementBody node)
+            {
+                Add(node, SqlObjectType.Procedure, node.ProcedureReference == null ? null : node.ProcedureReference.Name, false);
+            }
+
+            public override void Visit(FunctionStatementBody node)
+            {
+                Add(node, SqlObjectType.Function, node.Name, false);
+            }
+
+            public override void Visit(TriggerStatementBody node)
+            {
+                bool database = node.TriggerObject != null && node.TriggerObject.TriggerScope != TriggerScope.Normal;
+                if (database && node.TriggerObject.TriggerScope == TriggerScope.AllServer)
+                {
+                    return;
+                }
+
+                ScriptObjectChange change = Add(node, database ? SqlObjectType.DatabaseTrigger : SqlObjectType.Trigger, node.Name, false);
+                if (change != null && !database && node.TriggerObject != null && node.TriggerObject.Name != null)
+                {
+                    change.ParentSchema = Value(node.TriggerObject.Name.SchemaIdentifier);
+                    change.ParentName = Value(node.TriggerObject.Name.BaseIdentifier);
+                }
+            }
+
+            public override void Visit(CreateIndexStatement node)
+            {
+                AddIndex(node, node.Name, node.OnName, false);
+            }
+
+            public override void Visit(CreateColumnStoreIndexStatement node)
+            {
+                AddIndex(node, node.Name, node.OnName, false);
+            }
+
+            public override void Visit(CreateSchemaStatement node)
+            {
+                if (node.Name != null)
+                {
+                    _objects.Add(new ScriptObjectChange { Type = SqlObjectType.Schema, Name = node.Name.Value, Line = _batch.ToScriptLine(node.StartLine) });
+                }
+            }
+
+            public override void Visit(CreateTypeStatement node)
+            {
+                Add(node, SqlObjectType.Type, node.Name, false);
+            }
+
+            public override void Visit(CreateSequenceStatement node)
+            {
+                Add(node, SqlObjectType.Sequence, node.Name, false);
+            }
+
+            public override void Visit(CreateSynonymStatement node)
+            {
+                Add(node, SqlObjectType.Synonym, node.Name, false);
+            }
+
+            public override void Visit(DropObjectsStatement node)
+            {
+                SqlObjectType? type = node is DropTableStatement ? SqlObjectType.Table
+                    : node is DropViewStatement ? SqlObjectType.View
+                    : node is DropProcedureStatement ? SqlObjectType.Procedure
+                    : node is DropFunctionStatement ? SqlObjectType.Function
+                    : node is DropTriggerStatement ? SqlObjectType.Trigger
+                    : node is DropSequenceStatement ? SqlObjectType.Sequence
+                    : node is DropSynonymStatement ? SqlObjectType.Synonym
+                    : (SqlObjectType?)null;
+                if (type == null)
+                {
+                    return;
+                }
+
+                foreach (SchemaObjectName name in node.Objects)
+                {
+                    Add(node, type.Value, name, true);
+                }
+            }
+
+            public override void Visit(DropIndexStatement node)
+            {
+                foreach (DropIndexClauseBase clause in node.DropIndexClauses)
+                {
+                    var modern = clause as DropIndexClause;
+                    if (modern != null)
+                    {
+                        AddIndex(node, modern.Index, modern.Object, true);
+                    }
+                }
+            }
+
+            public override void Visit(DropSchemaStatement node)
+            {
+                if (node.Schema != null && node.Schema.BaseIdentifier != null)
+                {
+                    _objects.Add(new ScriptObjectChange { Dropped = true, Type = SqlObjectType.Schema, Name = node.Schema.BaseIdentifier.Value, Line = _batch.ToScriptLine(node.StartLine) });
+                }
+            }
+
+            public override void Visit(DropTypeStatement node)
+            {
+                Add(node, SqlObjectType.Type, node.Name, true);
+            }
+
+            private ScriptObjectChange Add(TSqlFragment node, SqlObjectType type, SchemaObjectName name, bool dropped)
+            {
+                if (name == null || name.BaseIdentifier == null || name.BaseIdentifier.Value.StartsWith("#", StringComparison.Ordinal)
+                    || (name.DatabaseIdentifier != null && name.DatabaseIdentifier.Value.Length > 0))
+                {
+                    return null;
+                }
+
+                var change = new ScriptObjectChange
+                {
+                    Dropped = dropped,
+                    Type = type,
+                    Schema = Value(name.SchemaIdentifier),
+                    Name = name.BaseIdentifier.Value,
+                    Line = _batch.ToScriptLine(node.StartLine)
+                };
+                _objects.Add(change);
+                return change;
+            }
+
+            private void AddIndex(TSqlFragment node, Identifier index, SchemaObjectName table, bool dropped)
+            {
+                if (index == null || table == null || table.BaseIdentifier == null || table.BaseIdentifier.Value.StartsWith("#", StringComparison.Ordinal))
+                {
+                    return;
+                }
+
+                _objects.Add(new ScriptObjectChange
+                {
+                    Dropped = dropped,
+                    Type = SqlObjectType.Index,
+                    Name = index.Value,
+                    ParentSchema = Value(table.SchemaIdentifier),
+                    ParentName = table.BaseIdentifier.Value,
+                    Line = _batch.ToScriptLine(node.StartLine)
+                });
+            }
+
+            private static string Value(Identifier identifier)
+            {
+                return identifier == null || string.IsNullOrEmpty(identifier.Value) ? null : identifier.Value;
             }
         }
 

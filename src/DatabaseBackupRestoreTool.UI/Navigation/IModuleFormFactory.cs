@@ -38,6 +38,8 @@ namespace DatabaseBackupRestoreTool.UI.Navigation
                     return _services.GetRequiredService<DatabaseBackupForm>();
                 case AppModule.DatabaseRestore:
                     return _services.GetRequiredService<DatabaseRestoreForm>();
+                case AppModule.ScriptTesting:
+                    return _services.GetRequiredService<SqlScriptTestingForm>();
                 case AppModule.SqlScripts:
                     return _services.GetRequiredService<SqlScriptExecutionForm>();
                 default:

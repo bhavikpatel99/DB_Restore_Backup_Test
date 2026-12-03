@@ -195,7 +195,7 @@ erDiagram
     ExecutionSession |o--o| BackupHistory : "pre-execution backup"
     BackupHistory ||--o{ RestoreHistory : "restored by"
     TestRun ||--o{ TestCaseResult : contains
-    ConnectionProfile ||--o{ TestRun : "tested on"
+    RestoreHistory |o--o{ TestRun : "tests the copy"
     AppRole ||--o{ AppUserRole : "granted to"
 ```
 
@@ -212,7 +212,7 @@ erDiagram
 | `ExecutionLogEntry` | 5 ✅ | ExecutionSessionId, ScriptExecutionId, TimestampUtc, Level, Message |
 | `BackupHistory` | 6 ✅ | ServerName, DatabaseName, BackupType (Full/Differential/Log), IsCopyOnly, Purpose (Manual/PreExecution/PreRestore), FilePath (on the SQL Server computer), IsCompressed, HasChecksum, Status, Started/CompletedUtc, DurationMs, BackupSize/CompressedSize, BackupSetPosition, First/LastLsn, VerificationStatus/Message, ErrorNumber/Message, ExecutionSessionId (FK), ExecutedBy, MachineName |
 | `RestoreHistory` | 7 ✅ | ServerName, SourceFilePath, BackupSetPosition, BackupType, SourceServer/Database, BackupFinishDate, SourceBackupHistoryId (FK), TargetDatabaseName, ReplacedExisting, IsProductionTarget, WithRecovery, SafetyBackupHistoryId (FK) / SafetyBackupFile, Status, Started/CompletedUtc, DurationMs, VerificationStatus/Message, ErrorNumber/Message, AuthorizedBy (required for a replaced production database), ExecutedBy, MachineName. `ExecutionSession.RestoreStatus` notes scripts run against a database restored in the same application session |
-| `TestRun` / `TestCaseResult` | 8 | Target database, totals, status · TestName, TestType, ObjectName, Expected, Actual, Status, Duration, Error |
+| `TestRun` / `TestCaseResult` | 8 ✅ | TestRunId (GUID), Server/Database, IsProduction, IsolationMode (RollBack/Commit; production must roll back), RunMode, Repository/Branch/CommitSha, RestoreHistoryId (FK: the restore that produced the test database), totals (passed/failed/warning/skipped), OverallStatus, StatusMessage, ExecutedBy, MachineName, AppVersion, Started/CompletedUtc, DurationMs · Sequence, Category (Script/Object/Module/Reference/Procedure), TestName, ObjectName, ScriptPath, FileSha256, Status, Expected, Actual, StartedUtc, DurationMs, ErrorNumber/Line/Message, Details |
 | `AppRole` / `AppUserRole` | 10 | Viewer, Developer, DBA, Administrator ↔ Windows accounts or groups |
 
 Phase 1 stored procedures: `usp_App_GetSchemaInfo`, `usp_AuditLog_Insert`, `usp_AuditLog_GetRecent`,
@@ -226,6 +226,9 @@ read directly with parameterised queries.
 Phase 7 stored procedures: `usp_RestoreHistory_Start`, `_Complete`, `_List`; `usp_ExecutionSession_Complete` gained
 `@RestoreStatus`. Backup files are inspected with `RESTORE HEADERONLY` / `FILELISTONLY` and restored with parameterised
 `RESTORE DATABASE/LOG` statements.
+Phase 8 stored procedures: `usp_TestRun_Start`, `_SaveResults` (table type `dbo.TestCaseResultList`), `_Complete`, `_List`, `_Get`.
+Object checks read `sys.objects`, `sys.indexes`, `sys.schemas`, `sys.types`, `sys.triggers`, `sys.dm_sql_referenced_entities` and
+`sys.sql_expression_dependencies`; test scripts run through the Phase 5 batch executor inside a rolled-back transaction.
 
 ---
 
@@ -361,7 +364,7 @@ Planned execution sequence (Phase 5):
 | 4 | SQL script download and local folder management | Delivered |
 | 5 | Script execution engine: Run Selected / Run All | Delivered |
 | 6 | Database backup | Delivered |
-| 7 | Database restore | **Delivered (this phase)** |
-| 8 | SQL script testing module | Planned |
+| 7 | Database restore | Delivered |
+| 8 | SQL script testing module | **Delivered (this phase)** |
 | 9 | Execution logs, history and report exports | Planned |
 | 10 | Security hardening (roles, restrictions), error handling, full application testing | Planned |
