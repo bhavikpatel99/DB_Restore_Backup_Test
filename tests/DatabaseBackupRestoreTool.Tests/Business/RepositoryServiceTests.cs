@@ -10,6 +10,7 @@ using DatabaseBackupRestoreTool.Data.GitHub;
 using DatabaseBackupRestoreTool.Data.Repositories;
 using DatabaseBackupRestoreTool.Tests.Fakes;
 using NUnit.Framework;
+using DatabaseBackupRestoreTool.Common.Security;
 
 namespace DatabaseBackupRestoreTool.Tests.Business
 {
@@ -297,5 +298,23 @@ namespace DatabaseBackupRestoreTool.Tests.Business
             Assert.That(_audit.Entries, Has.None.Contains(Token));
             Assert.That(_audit.Entries, Has.None.Contains("ghp_"));
         }
+
+        [Test]
+        public void Viewer_cannot_select_a_repository_or_delete_a_profile()
+        {
+            RepositoryRequest request = Request();
+            RepositorySnapshot snapshot = Load(request);
+            _authorization.Role = AppRole.Viewer;
+
+            UseRepositoryResult result = _service.UseRepositoryAsync(request, snapshot, CancellationToken.None).GetAwaiter().GetResult();
+            OperationResult deleted = _service.DeleteProfileAsync(1, CancellationToken.None).GetAwaiter().GetResult();
+
+            Assert.That(result.Succeeded, Is.False);
+            Assert.That(result.Message, Does.Contain("Viewer"));
+            Assert.That(_profiles.Profiles, Is.Empty);
+            Assert.That(_active.HasRepository, Is.False);
+            Assert.That(deleted.Succeeded, Is.False);
+        }
+
     }
 }

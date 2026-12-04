@@ -12,6 +12,7 @@ using DatabaseBackupRestoreTool.Data.SqlServer;
 using DatabaseBackupRestoreTool.Tests.Fakes;
 using Microsoft.Data.SqlClient;
 using NUnit.Framework;
+using DatabaseBackupRestoreTool.Common.Security;
 
 namespace DatabaseBackupRestoreTool.Tests.Business
 {
@@ -321,5 +322,35 @@ namespace DatabaseBackupRestoreTool.Tests.Business
             Assert.That(description, Does.Contain("******"));
             Assert.That(description, Does.Not.Contain("S3cr3t"));
         }
+
+        [Test]
+        public void Viewer_connects_for_the_session_without_saving_a_profile()
+        {
+            _authorization.Role = AppRole.Viewer;
+
+            MakeConnectionResult result = _service.MakeConnectionAsync(SqlRequest(), CancellationToken.None).GetAwaiter().GetResult();
+
+            Assert.That(result.Succeeded, Is.True, result.Message);
+            Assert.That(result.ProfileSaved, Is.False);
+            Assert.That(result.ProfileWarning, Does.Contain("this session only"));
+            Assert.That(_repository.Profiles, Is.Empty);
+            Assert.That(_active.IsConnected, Is.True);
+        }
+
+        [Test]
+        public void Without_a_role_nothing_connects_and_profiles_cannot_be_deleted()
+        {
+            _authorization.Role = AppRole.None;
+
+            ConnectionTestResult test = _service.TestConnectionAsync(SqlRequest(), CancellationToken.None).GetAwaiter().GetResult();
+            Assert.That(test.Succeeded, Is.False);
+            Assert.That(_probe.ConnectionStrings, Is.Empty);
+
+            _authorization.Role = AppRole.Viewer;
+            OperationResult deleted = _service.DeleteProfileAsync(1, CancellationToken.None).GetAwaiter().GetResult();
+            Assert.That(deleted.Succeeded, Is.False);
+            Assert.That(_authorization.Denials, Has.Count.EqualTo(2));
+        }
+
     }
 }

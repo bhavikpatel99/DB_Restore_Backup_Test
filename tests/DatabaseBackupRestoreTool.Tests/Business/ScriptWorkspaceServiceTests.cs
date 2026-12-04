@@ -13,6 +13,7 @@ using DatabaseBackupRestoreTool.Data.LocalScripts;
 using DatabaseBackupRestoreTool.Tests.Fakes;
 using NUnit.Framework;
 using IOFile = System.IO.File;
+using DatabaseBackupRestoreTool.Common.Security;
 
 namespace DatabaseBackupRestoreTool.Tests.Business
 {
@@ -382,5 +383,19 @@ namespace DatabaseBackupRestoreTool.Tests.Business
             Assert.That(_service.ScanAsync(CancellationToken.None).GetAwaiter().GetResult().Succeeded, Is.False);
             Assert.That(_service.GetLocalRoot(), Is.Null);
         }
+
+        [Test]
+        public void Viewer_cannot_download_scripts_or_change_the_order()
+        {
+            _authorization.Role = AppRole.Viewer;
+
+            SyncResult result = Download();
+            OperationResult<ScriptWorkspace> order = _service.SetExecutionOrderAsync(new[] { Folder + "/2_Tables.sql" }, CancellationToken.None).GetAwaiter().GetResult();
+
+            Assert.That(result.Message, Does.Contain("Viewer"));
+            Assert.That(Directory.Exists(_scriptsRoot) ? Directory.GetFiles(_scriptsRoot, "*.sql", SearchOption.AllDirectories) : new string[0], Is.Empty);
+            Assert.That(order.Succeeded, Is.False);
+        }
+
     }
 }

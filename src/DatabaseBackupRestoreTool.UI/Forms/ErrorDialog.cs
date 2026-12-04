@@ -88,29 +88,44 @@ namespace DatabaseBackupRestoreTool.UI.Forms
             bool hasDetails = !string.IsNullOrWhiteSpace(details);
             btnDetails.Visible = btnCopy.Visible = hasDetails;
             btnOpenLogs.Visible = !string.IsNullOrEmpty(logsFolder);
-            SetDetailsVisible(false);
+            SetDetailsVisible(false, initial: true);
         }
 
-        private void SetDetailsVisible(bool visible)
+        protected override void OnLoad(EventArgs e)
         {
-            if (visible == _detailsShown && txtDetails.Visible == visible)
+            base.OnLoad(e);
+            FitHeight();
+        }
+
+        private void SetDetailsVisible(bool visible, bool initial = false)
+        {
+            if (!initial && visible == _detailsShown)
             {
                 return;
             }
 
-            bool wasShown = _detailsShown;
             _detailsShown = visible;
             txtDetails.Visible = visible;
             btnDetails.Text = visible ? "Hide &Details" : "Show &Details";
-            int extra = UiScale.Px(DetailsHeight);
-            if (visible && !wasShown)
+            tlpRoot.RowStyles[3] = visible ? new RowStyle(SizeType.Percent, 100F) : new RowStyle(SizeType.Absolute, 0F);
+            if (!initial)
             {
-                Height += extra;
+                FitHeight();
             }
-            else if (!visible && wasShown)
-            {
-                Height = Math.Max(MinimumSize.Height, Height - extra);
-            }
+        }
+
+        /// <summary>Height from the content: title, wrapped message, error ID, details (when shown) and buttons.</summary>
+        private void FitHeight()
+        {
+            tlpRoot.PerformLayout();
+            int[] rows = tlpRoot.GetRowHeights();
+            int[] columns = tlpRoot.GetColumnWidths();
+            int messageWidth = Math.Max(UiScale.Px(200), columns[1]);
+            int message = lblMessage.GetPreferredSize(new Size(messageWidth, 0)).Height + lblMessage.Margin.Vertical;
+            int height = tlpRoot.Padding.Vertical + rows[0] + message + rows[2] + rows[4] + (_detailsShown ? UiScale.Px(DetailsHeight) : 0);
+            int minimum = Math.Min(height, UiScale.Px(200));
+            MinimumSize = new Size(MinimumSize.Width, minimum + (Height - ClientSize.Height));
+            ClientSize = new Size(ClientSize.Width, height);
         }
 
         private void BtnDetails_Click(object sender, EventArgs e)

@@ -402,7 +402,9 @@ namespace DatabaseBackupRestoreTool.UI.Forms
             dgvPermissions.Rows.Clear();
             foreach (AppPermission permission in RolePermissions.All)
             {
-                int index = dgvPermissions.Rows.Add(RolePermissions.Describe(permission), AppRoleNames.ToName(RolePermissions.MinimumRole(permission)) + " or higher", access.Has(permission) ? "Allowed" : "No");
+                string operation = RolePermissions.Describe(permission);
+                operation = operation.Length > 0 ? char.ToUpper(operation[0], CultureInfo.CurrentCulture) + operation.Substring(1) : operation;
+                int index = dgvPermissions.Rows.Add(operation, AppRoleNames.ToName(RolePermissions.MinimumRole(permission)) + " or higher", access.Has(permission) ? "Allowed" : "No");
                 dgvPermissions.Rows[index].Tag = access.Has(permission);
             }
 
@@ -431,7 +433,7 @@ namespace DatabaseBackupRestoreTool.UI.Forms
             }
 
             bool allowed = dgvPermissions.Rows[e.RowIndex].Tag is bool && (bool)dgvPermissions.Rows[e.RowIndex].Tag;
-            e.CellStyle.ForeColor = allowed ? AppTheme.Success : AppTheme.TextMuted;
+            e.CellStyle.ForeColor = e.CellStyle.SelectionForeColor = allowed ? AppTheme.Success : AppTheme.TextMuted;
         }
 
         private void BtnRefresh_Click(object sender, EventArgs e)
@@ -1035,8 +1037,11 @@ namespace DatabaseBackupRestoreTool.UI.Forms
                 txtAuditDetail.Text = string.Empty;
                 if (dgvAudit.Rows.Count > 0)
                 {
+                    dgvAudit.CurrentCell = dgvAudit.Rows[0].Cells[0];
                     dgvAudit.Rows[0].Selected = true;
                 }
+
+                DgvAudit_SelectionChanged(dgvAudit, EventArgs.Empty);
 
                 if (announce)
                 {
@@ -1086,15 +1091,15 @@ namespace DatabaseBackupRestoreTool.UI.Forms
             string outcome = e.Value as string;
             if (string.Equals(outcome, AuditOutcomes.Failure, StringComparison.OrdinalIgnoreCase))
             {
-                e.CellStyle.ForeColor = AppTheme.Danger;
+                e.CellStyle.ForeColor = e.CellStyle.SelectionForeColor = AppTheme.Danger;
             }
             else if (string.Equals(outcome, AuditOutcomes.Success, StringComparison.OrdinalIgnoreCase))
             {
-                e.CellStyle.ForeColor = AppTheme.Success;
+                e.CellStyle.ForeColor = e.CellStyle.SelectionForeColor = AppTheme.Success;
             }
             else
             {
-                e.CellStyle.ForeColor = AppTheme.Info;
+                e.CellStyle.ForeColor = e.CellStyle.SelectionForeColor = AppTheme.Info;
             }
         }
 
@@ -1184,16 +1189,16 @@ namespace DatabaseBackupRestoreTool.UI.Forms
             switch ((SecurityCheckStatus)dgvChecks.Rows[e.RowIndex].Tag)
             {
                 case SecurityCheckStatus.Pass:
-                    e.CellStyle.ForeColor = AppTheme.Success;
+                    e.CellStyle.ForeColor = e.CellStyle.SelectionForeColor = AppTheme.Success;
                     break;
                 case SecurityCheckStatus.Information:
-                    e.CellStyle.ForeColor = AppTheme.Info;
+                    e.CellStyle.ForeColor = e.CellStyle.SelectionForeColor = AppTheme.Info;
                     break;
                 case SecurityCheckStatus.Warning:
-                    e.CellStyle.ForeColor = AppTheme.Warning;
+                    e.CellStyle.ForeColor = e.CellStyle.SelectionForeColor = AppTheme.Warning;
                     break;
                 default:
-                    e.CellStyle.ForeColor = AppTheme.Danger;
+                    e.CellStyle.ForeColor = e.CellStyle.SelectionForeColor = AppTheme.Danger;
                     break;
             }
         }

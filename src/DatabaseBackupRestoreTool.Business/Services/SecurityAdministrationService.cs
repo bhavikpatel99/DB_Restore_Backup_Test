@@ -200,6 +200,16 @@ namespace DatabaseBackupRestoreTool.Business.Services
                 result.AddError("Notes", "The notes are longer than 300 characters.");
             }
 
+            // While no Administrator exists everyone has full access; the first Administrator ends that. Warn when the
+            // user is about to hand it to someone else and would lose the right to manage roles.
+            if (result.IsValid && assignment.Role == AppRole.Administrator && _authorization.Current.Source == AccessSource.RolesNotConfigured
+                && !IsCurrentUserOrGroup(name))
+            {
+                result.AddWarning("PrincipalName", "This is the first Administrator. From then on only Administrators can manage roles and the policy; "
+                                                   + "you get your own assigned role or the default role. Assign Administrator to your own account "
+                                                   + "(" + _currentUser.UserName + ") or one of your groups first to keep that access.");
+            }
+
             return result;
         }
 
@@ -489,20 +499,21 @@ namespace DatabaseBackupRestoreTool.Business.Services
                 Item("Application database", appDatabase)
             };
 
-            string file = null;
-            try
-            {
-                file = AppDomain.CurrentDomain.SetupInformation.ConfigurationFile;
-            }
-            catch (Exception)
-            {
-                // Not available in every host.
-            }
-
-            return new ConfigurationSummary { Items = items, ConfigurationFile = file };
+            return new ConfigurationSummary { Items = items, ConfigurationFile = ConfigurationProtection.GetConfigurationFilePath() };
         }
 
         // ------------------------------------------------------------------ helpers
+
+        private bool IsCurrentUserOrGroup(string principalName)
+        {
+            if (string.Equals(principalName, _currentUser.UserName, StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+
+            IReadOnlyList<string> groups = _currentUser.GroupNames ?? new string[0];
+            return groups.Any(g => string.Equals(g, principalName, StringComparison.OrdinalIgnoreCase));
+        }
 
         private string NotConfiguredMessage => "The application database is not configured. Roles, the security policy and the audit log are stored there.";
 

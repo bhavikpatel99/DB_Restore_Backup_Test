@@ -29,6 +29,19 @@ namespace DatabaseBackupRestoreTool.Common.Configuration
             }
         }
 
+        /// <summary>Full path of the running application's configuration file, or null when it cannot be determined.</summary>
+        public static string GetConfigurationFilePath()
+        {
+            try
+            {
+                return ConfigurationManager.OpenExeConfiguration(ConfigurationUserLevel.None).FilePath;
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+        }
+
         /// <summary>
         /// Encrypts (or, with <paramref name="protect"/> false, decrypts) the &lt;connectionStrings&gt; section of the
         /// configuration file of <paramref name="exePath"/>. Needs write access to the file (normally an elevated prompt).

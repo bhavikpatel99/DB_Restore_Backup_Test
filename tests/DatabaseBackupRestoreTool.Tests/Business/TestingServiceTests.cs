@@ -13,6 +13,7 @@ using DatabaseBackupRestoreTool.Data.SqlServer;
 using DatabaseBackupRestoreTool.Tests.Fakes;
 using NUnit.Framework;
 using IOFile = System.IO.File;
+using DatabaseBackupRestoreTool.Common.Security;
 
 namespace DatabaseBackupRestoreTool.Tests.Business
 {
@@ -584,5 +585,31 @@ namespace DatabaseBackupRestoreTool.Tests.Business
             Assert.That(_service.ListRunsAsync(null, CancellationToken.None).GetAwaiter().GetResult().Succeeded, Is.False);
             Assert.That(Run(Prepare(Scripts("tests/02_delete_test.sql"))).HistoryError, Does.Contain("not configured"));
         }
+
+        [Test]
+        public void Viewer_cannot_run_tests()
+        {
+            _authorization.Role = AppRole.Viewer;
+
+            OperationResult<TestPlan> plan = _service.PrepareAsync(Scripts("tests/01_candidate_tests.sql"), CancellationToken.None).GetAwaiter().GetResult();
+
+            Assert.That(plan.Succeeded, Is.False);
+            Assert.That(plan.Message, Does.Contain("Viewer"));
+        }
+
+        [Test]
+        public void Developer_cannot_test_against_production_and_the_policy_can_forbid_it_for_everyone()
+        {
+            _authorization.Role = AppRole.Developer;
+            OperationResult<TestPlan> developer = _service.PrepareAsync(new TestRunRequest { DatabaseName = "SalesProd", Mode = ExecutionRunMode.RunAll }, CancellationToken.None).GetAwaiter().GetResult();
+            Assert.That(developer.Succeeded, Is.False);
+            Assert.That(developer.Message, Does.Contain("DBA"));
+
+            _authorization.Role = AppRole.Administrator;
+            _authorization.CurrentPolicy = new SecurityPolicy { AllowProductionTesting = false };
+            OperationResult<TestPlan> forbidden = _service.PrepareAsync(new TestRunRequest { DatabaseName = "SalesProd", Mode = ExecutionRunMode.RunAll }, CancellationToken.None).GetAwaiter().GetResult();
+            Assert.That(forbidden.Succeeded, Is.False);
+        }
+
     }
 }

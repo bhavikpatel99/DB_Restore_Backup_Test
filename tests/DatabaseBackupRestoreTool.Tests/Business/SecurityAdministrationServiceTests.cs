@@ -61,6 +61,26 @@ namespace DatabaseBackupRestoreTool.Tests.Business
         }
 
         [Test]
+        public void First_administrator_for_someone_else_warns_that_the_current_user_loses_full_access()
+        {
+            _authorization.Source = AccessSource.RolesNotConfigured;
+
+            ValidationResult other = _service.ValidateAssignment(Assignment(@"CONTOSO\alice", role: AppRole.Administrator));
+            ValidationResult self = _service.ValidateAssignment(Assignment(@"contoso\TESTER", role: AppRole.Administrator));
+            ValidationResult ownGroup = _service.ValidateAssignment(Assignment(@"CONTOSO\Domain Users", PrincipalType.Group, AppRole.Administrator));
+            ValidationResult developer = _service.ValidateAssignment(Assignment(@"CONTOSO\alice"));
+
+            Assert.That(other.IsValid, Is.True);
+            Assert.That(other.Warnings, Has.Some.Contains("first Administrator"));
+            Assert.That(self.Warnings, Is.Empty);
+            Assert.That(ownGroup.Warnings, Is.Empty);
+            Assert.That(developer.Warnings, Is.Empty);
+
+            _authorization.Source = AccessSource.UserAssignment;
+            Assert.That(_service.ValidateAssignment(Assignment(@"CONTOSO\alice", role: AppRole.Administrator)).Warnings, Is.Empty, "only while no Administrator exists");
+        }
+
+        [Test]
         public void Only_administrators_change_roles()
         {
             _authorization.Role = AppRole.Dba;

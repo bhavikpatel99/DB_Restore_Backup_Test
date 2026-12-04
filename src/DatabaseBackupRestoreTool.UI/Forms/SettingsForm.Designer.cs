@@ -366,7 +366,7 @@ namespace DatabaseBackupRestoreTool.UI.Forms
             this.colMinimumRole.Name = "colMinimumRole";
             this.colMinimumRole.ReadOnly = true;
             this.colMinimumRole.SortMode = System.Windows.Forms.DataGridViewColumnSortMode.NotSortable;
-            this.colMinimumRole.Width = 120;
+            this.colMinimumRole.Width = 170;
             //
             // colAllowed
             //
@@ -444,7 +444,7 @@ namespace DatabaseBackupRestoreTool.UI.Forms
             // lblProduction
             //
             this.lblProduction.AutoSize = true;
-            this.lblProduction.Margin = new System.Windows.Forms.Padding(0, 7, 0, 0);
+            this.lblProduction.Margin = new System.Windows.Forms.Padding(3, 7, 0, 0);
             this.lblProduction.Name = "lblProduction";
             this.lblProduction.TabIndex = 2;
             this.lblProduction.Text = "Production databases";
@@ -690,7 +690,7 @@ namespace DatabaseBackupRestoreTool.UI.Forms
             this.colGranted.Name = "colGranted";
             this.colGranted.ReadOnly = true;
             this.colGranted.SortMode = System.Windows.Forms.DataGridViewColumnSortMode.NotSortable;
-            this.colGranted.Width = 116;
+            this.colGranted.Width = 130;
             //
             // tlpRoleEditor
             //
@@ -999,7 +999,7 @@ namespace DatabaseBackupRestoreTool.UI.Forms
             this.colAuditTime.Name = "colAuditTime";
             this.colAuditTime.ReadOnly = true;
             this.colAuditTime.SortMode = System.Windows.Forms.DataGridViewColumnSortMode.NotSortable;
-            this.colAuditTime.Width = 120;
+            this.colAuditTime.Width = 136;
             //
             // colAuditUser
             //
