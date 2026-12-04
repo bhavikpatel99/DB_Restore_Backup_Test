@@ -47,10 +47,13 @@ Deploy-ApplicationDatabase.cmd SQL01\INSTANCE
 
 The scripts are idempotent and safe to run again. They create or upgrade the
 `DatabaseBackupRestoreTool` database, the tables, the stored procedures and the `DbToolApplication`
-role, and record the schema version (currently 8).
+and `DbToolAdministrator` roles, and record the schema version (currently 9).
+
+**Run the deployment with your own Windows login.** Schema version 9 makes the Windows login that deploys it the
+first **Administrator** of the tool (see *Roles and security policy* below).
 
 Alternatively, execute the numbered scripts in SSMS in order: `000_CreateDatabase.sql`,
-`001_Phase1_CoreSchema.sql`, `002_Phase2_ConnectionProfiles.sql`, `003_Phase3_RepositoryProfiles.sql`, `004_Phase5_ExecutionHistory.sql`, `005_Phase6_BackupHistory.sql`, `006_Phase7_RestoreHistory.sql`, `007_Phase8_TestRuns.sql`, `008_Phase9_Reporting.sql`. When you upgrade, run the scripts
+`001_Phase1_CoreSchema.sql`, `002_Phase2_ConnectionProfiles.sql`, `003_Phase3_RepositoryProfiles.sql`, `004_Phase5_ExecutionHistory.sql`, `005_Phase6_BackupHistory.sql`, `006_Phase7_RestoreHistory.sql`, `007_Phase8_TestRuns.sql`, `008_Phase9_Reporting.sql`, `009_Phase10_Security.sql`. When you upgrade, run the scripts
 you haven't applied yet. Re-running all of them is also safe.
 
 ### Grant access (shared server)
@@ -59,6 +62,12 @@ The application needs only EXECUTE permission on its procedures, which the role 
 USE [DatabaseBackupRestoreTool];
 CREATE USER [DOMAIN\DbToolUsers] FOR LOGIN [DOMAIN\DbToolUsers];
 ALTER ROLE [DbToolApplication] ADD MEMBER [DOMAIN\DbToolUsers];
+```
+The people who administer the tool (roles, security policy, audit purge) also need the `DbToolAdministrator`
+database role. It is the only role that may execute the administrative procedures:
+```sql
+CREATE USER [DOMAIN\DbToolAdmins] FOR LOGIN [DOMAIN\DbToolAdmins];
+ALTER ROLE [DbToolAdministrator] ADD MEMBER [DOMAIN\DbToolAdmins];
 ```
 
 ## 4. Configure `DatabaseBackupRestoreTool.exe.config`
@@ -77,6 +86,7 @@ ALTER ROLE [DbToolApplication] ADD MEMBER [DOMAIN\DbToolUsers];
 | `MinimumLogLevel` | `Information` | `Verbose`, `Debug`, `Information`, `Warning`, `Error` or `Fatal` |
 | `AllowMultipleInstances` | `false` | `false` allows one instance per Windows session |
 | `ProductionNamePatterns` | `prod,prd,live,production` | Words that mark a server, instance, database or profile name as production (for example `SQLPROD01`, `PRODDB`, `Sales_Prod`) |
+| `OfflineRole` | `Developer` | Role used while the roles cannot be read from the application database (`Viewer` or `Developer`). Production operations, restores and settings always need the application database |
 | connection string `AppDatabase` | LocalDB, Integrated Security | The application database |
 
 Invalid values stop start-up with a message that lists every problem. Warnings (for example, no
@@ -84,19 +94,19 @@ application database configured) are written to the log, and the dashboard shows
 
 ### Protecting the connection string
 Prefer **Integrated Security**. If a SQL login is unavoidable, encrypt the `<connectionStrings>`
-section with Windows DPAPI on the target machine. Run this in PowerShell as the user (or on the
-machine) that will run the tool:
+section with Windows DPAPI on the target computer. Run this from the application folder, as a user who can write
+to the configuration file:
 
-```powershell
-Add-Type -AssemblyName System.Configuration
-$exe = 'C:\Tools\DatabaseBackupRestoreTool\DatabaseBackupRestoreTool.exe'
-$config = [System.Configuration.ConfigurationManager]::OpenExeConfiguration($exe)
-$section = $config.GetSection('connectionStrings')
-$section.SectionInformation.ProtectSection('DataProtectionConfigurationProvider')
-$config.Save()
+```bash
+DatabaseBackupRestoreTool.exe /protect-config
 ```
-The application reads the encrypted section transparently. Never commit a password to source
-control.
+
+The exit code is 0 on success and 4 on failure. `DatabaseBackupRestoreTool.exe /unprotect-config` decrypts the
+section again, for example to change the connection string. The section is encrypted for the computer
+(DataProtectionConfigurationProvider), so every user of that computer can run the tool. A copy of the file is
+useless on another computer: run `/protect-config` on each computer after copying the plain file. The application
+reads the encrypted section transparently. **Settings → Security Check** reports a plain-text password in the file
+as *Fail*. Never commit a password to source control.
 
 ### Saved connection profiles
 Connection profiles are stored in the application database per Windows user. Saved passwords are
@@ -147,6 +157,55 @@ must be entered again. The database rejects any password value that is not DPAPI
   changes (never for production databases). A test run takes the same exclusive application lock as script
   execution, so tests and script execution never overlap on one database.
 - Never tested: `master`, `model`, `msdb`, `tempdb`, `distribution` and the tool's own application database.
+
+### Roles and security policy
+The tool has four roles. A role is assigned to a Windows account or a Windows group on **Settings → Roles**.
+
+| Role | Can |
+|---|---|
+| **Viewer** | Connect to a database (without saving the profile), view and export reports |
+| **Developer** | Viewer, plus: manage connection profiles and repositories, download scripts, execute scripts, run tests, create backups (non-production databases) |
+| **DBA** | Developer, plus: restore databases, any operation on a production database, view the audit log |
+| **Administrator** | DBA, plus: manage roles, change the security policy, purge the audit log |
+
+- **Role resolution:**
+  - With Windows authentication to the application database, SQL Server determines the user's Windows account and groups.
+  - When both a user assignment and group assignments apply, the highest role wins.
+  - Users without an assignment get the **default role** of the security policy (Viewer by default).
+- **First Administrator:** the Windows login that deploys `009_Phase10_Security.sql`. Until an Administrator
+  exists, every user is treated as Administrator, and the status bar warns about it.
+- **Lock-out protection:** the last Administrator cannot be removed or demoted.
+- **Administrators need two things:**
+  - the Administrator role in the tool;
+  - a SQL Server login in the `DbToolAdministrator` database role (see *Grant access*).
+- **Offline:** without the application database the tool uses `OfflineRole` (at most Developer). Production
+  operations, restores and settings are then unavailable.
+- **Security policy** (Settings → Security Policy, Administrators only, every change audited):
+
+  | Setting | Default | Meaning |
+  |---|---|---|
+  | Default role | Viewer | Role of users without an assignment |
+  | Allow script execution on production | On | Off: scripts never run on production, whatever the role |
+  | Require a verified backup before production execution | On | The pre-execution backup cannot be skipped on production |
+  | Allow restore over production | **Off** | On: a DBA may replace a production database (typed confirmation and safety backup) |
+  | Allow testing on production | On | Off: no tests at all on production databases |
+  | Audit retention | 365 days | Entries older than this can be purged (30–3650) |
+- Every refused operation, role change, policy change and purge is written to the audit log, which cannot be
+  deleted from. DBAs and Administrators search it on **Settings → Audit Log**.
+- **Settings → Security Check** reviews the installation:
+  - credentials and encryption of the application database;
+  - roles;
+  - production protection;
+  - secret masking;
+  - DPAPI;
+  - elevation;
+  - single instance;
+  - GitHub transport.
+
+### Error handling
+An unexpected error opens a dialog with an **error ID** (for example `E-20261204-153012-7F3A`). The same ID is
+written to the log file. **Copy Details** copies the masked details (no passwords or tokens) for a support request;
+**Open Log Folder** opens the logs.
 
 ### Execution history and reports
 - The **Execution History** and **Reports** pages read the application database only (never the target servers).

@@ -11,7 +11,7 @@ A Windows Forms desktop application (C#, .NET Framework 4.8) for developers and 
 7. test database objects
 8. produce execution reports (PDF, Excel, CSV, TXT)
 
-> **Status: Phase 9 of 10 delivered.**
+> **Status: complete. All 10 phases are delivered.**
 > - Phase 1: architecture, infrastructure, dashboard.
 > - Phase 2: SQL Server connections. Test Connection, Make Connection, saved profiles with
 >   DPAPI-protected passwords, switching between profiles, production detection.
@@ -35,8 +35,10 @@ A Windows Forms desktop application (C#, .NET Framework 4.8) for developers and 
 > - Phase 9: execution history and reports. Search earlier script executions and test runs, view a report with the
 >   session details, every script or test with its timing, status, SQL error, batch and rows affected, and the
 >   detailed log, and export it to PDF, Excel, CSV or TXT (or the log alone to TXT).
->
-> The other modules show placeholder pages until their phase is delivered.
+> - Phase 10: security and error handling. Roles (Viewer, Developer, DBA, Administrator) for Windows accounts and
+>   groups, enforced by every service and shown on every page; a security policy for production databases; audit log
+>   search and purge; a security check of the installation; DPAPI protection of the configuration file
+>   (`/protect-config`); an error dialog with error IDs and masked details; full application test plan.
 
 ## Quick start
 
@@ -46,6 +48,7 @@ A Windows Forms desktop application (C#, .NET Framework 4.8) for developers and 
    ```bash
    database\ApplicationDatabase\Deploy-ApplicationDatabase.cmd "(localdb)\MSSQLLocalDB"
    ```
+   Run it with your own Windows login: that login becomes the tool's first Administrator.
 3. Set **DatabaseBackupRestoreTool.UI** as the startup project and press **F5**.
 
 ## Solution layout
@@ -72,3 +75,4 @@ A Windows Forms desktop application (C#, .NET Framework 4.8) for developers and 
 - [Phase 7 delivery notes](docs/Phase-7-Delivery.md): database restore
 - [Phase 8 delivery notes](docs/Phase-8-Delivery.md): SQL script testing
 - [Phase 9 delivery notes](docs/Phase-9-Delivery.md): execution logs, history and reports
+- [Phase 10 delivery notes](docs/Phase-10-Delivery.md): security, error handling and the complete application test plan

@@ -138,7 +138,7 @@ an execution is running.
 | Database Restore | `DatabaseRestoreForm` | 7 |
 | Script Testing | `SqlScriptTestingForm` | 8 |
 | Execution History / Reports | `ExecutionReportForm` | 9 |
-| Settings | `SettingsForm` | 10 |
+| Settings | `SettingsForm` ✅ | 10 |
 
 ---
 
@@ -211,7 +211,7 @@ erDiagram
 | `BackupHistory` | 6 ✅ | ServerName, DatabaseName, BackupType (Full/Differential/Log), IsCopyOnly, Purpose (Manual/PreExecution/PreRestore), FilePath (on the SQL Server computer), IsCompressed, HasChecksum, Status, Started/CompletedUtc, DurationMs, BackupSize/CompressedSize, BackupSetPosition, First/LastLsn, VerificationStatus/Message, ErrorNumber/Message, ExecutionSessionId (FK), ExecutedBy, MachineName |
 | `RestoreHistory` | 7 ✅ | ServerName, SourceFilePath, BackupSetPosition, BackupType, SourceServer/Database, BackupFinishDate, SourceBackupHistoryId (FK), TargetDatabaseName, ReplacedExisting, IsProductionTarget, WithRecovery, SafetyBackupHistoryId (FK) / SafetyBackupFile, Status, Started/CompletedUtc, DurationMs, VerificationStatus/Message, ErrorNumber/Message, AuthorizedBy (required for a replaced production database), ExecutedBy, MachineName. `ExecutionSession.RestoreStatus` notes scripts run against a database restored in the same application session |
 | `TestRun` / `TestCaseResult` | 8 ✅ | TestRunId (GUID), Server/Database, IsProduction, IsolationMode (RollBack/Commit; production must roll back), RunMode, Repository/Branch/CommitSha, RestoreHistoryId (FK: the restore that produced the test database), totals (passed/failed/warning/skipped), OverallStatus, StatusMessage, ExecutedBy, MachineName, AppVersion, Started/CompletedUtc, DurationMs · Sequence, Category (Script/Object/Module/Reference/Procedure), TestName, ObjectName, ScriptPath, FileSha256, Status, Expected, Actual, StartedUtc, DurationMs, ErrorNumber/Line/Message, Details |
-| `AppRole` / `AppUserRole` | 10 | Viewer, Developer, DBA, Administrator ↔ Windows accounts or groups |
+| `AppRole` / `AppUserRole` | 10 ✅ | RoleName, RoleRank (Viewer 1 … Administrator 4), Description · PrincipalName (Windows account or group, unique, case-insensitive), PrincipalType (User/Group), RoleName, Notes, GrantedBy, GrantedUtc. Security policy in `AppSetting` (`Security.*`) |
 
 Phase 1 stored procedures: `usp_App_GetSchemaInfo`, `usp_AuditLog_Insert`, `usp_AuditLog_GetRecent`,
 `usp_AuditLog_Purge`, `usp_AppSetting_Get`, `usp_AppSetting_Upsert`.
@@ -230,6 +230,10 @@ wildcards in the text are escaped by `dbo.ufn_LikeContains`), `usp_History_GetFi
 `IX_ScriptExecution_Session`.
 Object checks read `sys.objects`, `sys.indexes`, `sys.schemas`, `sys.types`, `sys.triggers`, `sys.dm_sql_referenced_entities` and
 `sys.sql_expression_dependencies`; test scripts run through the Phase 5 batch executor inside a rolled-back transaction.
+Phase 10 stored procedures: `usp_Security_ResolveRole` (table type `dbo.PrincipalNameList`; with Windows authentication the
+identity and groups come from `ORIGINAL_LOGIN()` / `IS_MEMBER`), `usp_AppRole_List`, `usp_AppUserRole_List`, `_Save`, `_Delete`,
+`usp_AuditLog_Search`; `usp_AppSetting_Upsert` and `usp_AuditLog_Purge` validate and audit their changes. The administrative
+procedures are granted only to the database role `[DbToolAdministrator]`.
 
 ---
 
@@ -367,5 +371,5 @@ Planned execution sequence (Phase 5):
 | 6 | Database backup | Delivered |
 | 7 | Database restore | Delivered |
 | 8 | SQL script testing module | Delivered |
-| 9 | Execution logs, history and report exports | **Delivered (this phase)** |
-| 10 | Security hardening (roles, restrictions), error handling, full application testing | Planned |
+| 9 | Execution logs, history and report exports | Delivered |
+| 10 | Security hardening (roles, restrictions), error handling, full application testing | **Delivered (this phase)** |
