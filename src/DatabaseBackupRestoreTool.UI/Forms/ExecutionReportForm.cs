@@ -15,7 +15,9 @@ using DatabaseBackupRestoreTool.Common.Helpers;
 using DatabaseBackupRestoreTool.Common.Logging;
 using DatabaseBackupRestoreTool.Common.Models;
 using DatabaseBackupRestoreTool.Common.Reporting;
+using DatabaseBackupRestoreTool.Common.Security;
 using DatabaseBackupRestoreTool.UI.Controls;
+using DatabaseBackupRestoreTool.UI.Infrastructure;
 using DatabaseBackupRestoreTool.UI.Models;
 using DatabaseBackupRestoreTool.UI.Navigation;
 using DatabaseBackupRestoreTool.UI.Services;
@@ -54,7 +56,9 @@ namespace DatabaseBackupRestoreTool.UI.Forms
         private bool _suppressEvents;
         private CancellationTokenSource _operation;
 
-        public ExecutionReportForm(IReportService reports, INavigationService navigation, IDialogService dialogs, IStatusService status, IAppLogger logger)
+        private readonly RoleGate _gate;
+
+        public ExecutionReportForm(IReportService reports, INavigationService navigation, IDialogService dialogs, IStatusService status, IAppLogger logger, IAuthorizationService authorization)
         {
             _reports = reports;
             _navigation = navigation;
@@ -62,7 +66,10 @@ namespace DatabaseBackupRestoreTool.UI.Forms
             _status = status;
             _logger = logger.ForContext<ExecutionReportForm>();
 
+            _gate = new RoleGate(authorization, this, UpdateButtons);
             InitializeComponent();
+            _gate.ToolTip = toolTip;
+            Disposed += (sender, e) => _gate.Dispose();
             ApplyTheme();
             FillFixedLists();
             ShowNoReport();
@@ -940,7 +947,10 @@ namespace DatabaseBackupRestoreTool.UI.Forms
         {
             bool hasReport = _report != null;
             btnViewReport.Enabled = !_isBusy && SelectedEntry() != null;
-            btnExportPdf.Enabled = btnExportExcel.Enabled = btnExportCsv.Enabled = btnExportLogs.Enabled = !_isBusy && hasReport;
+            _gate.Apply(btnExportPdf, AppPermission.ExportReports, !_isBusy && hasReport);
+            _gate.Apply(btnExportExcel, AppPermission.ExportReports, !_isBusy && hasReport);
+            _gate.Apply(btnExportCsv, AppPermission.ExportReports, !_isBusy && hasReport);
+            _gate.Apply(btnExportLogs, AppPermission.ExportReports, !_isBusy && hasReport);
             btnSearch.Enabled = btnClear.Enabled = btnRefresh.Enabled = !_isBusy;
             btnPrevious.Text = _module == AppModule.Reports ? "View &Previous Executions" : "Show &All Executions";
         }

@@ -47,6 +47,8 @@ namespace DatabaseBackupRestoreTool.UI.Navigation
                     var reports = _services.GetRequiredService<ExecutionReportForm>();
                     reports.ConfigureFor(module);
                     return reports;
+                case AppModule.Settings:
+                    return _services.GetRequiredService<SettingsForm>();
                 default:
                     var placeholder = _services.GetRequiredService<ModulePlaceholderForm>();
                     placeholder.Configure(ModuleCatalog.Get(module));

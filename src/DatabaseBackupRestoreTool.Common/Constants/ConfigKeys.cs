@@ -13,5 +13,6 @@ namespace DatabaseBackupRestoreTool.Common.Constants
         public const string MinimumLogLevel = "MinimumLogLevel";
         public const string AllowMultipleInstances = "AllowMultipleInstances";
         public const string ProductionNamePatterns = "ProductionNamePatterns";
+        public const string OfflineRole = "OfflineRole";
     }
 }

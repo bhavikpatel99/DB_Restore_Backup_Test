@@ -11,7 +11,9 @@ using DatabaseBackupRestoreTool.Business.Services;
 using DatabaseBackupRestoreTool.Common.Helpers;
 using DatabaseBackupRestoreTool.Common.Logging;
 using DatabaseBackupRestoreTool.Common.Models;
+using DatabaseBackupRestoreTool.Common.Security;
 using DatabaseBackupRestoreTool.UI.Controls;
+using DatabaseBackupRestoreTool.UI.Infrastructure;
 using DatabaseBackupRestoreTool.UI.Models;
 using DatabaseBackupRestoreTool.UI.Navigation;
 using DatabaseBackupRestoreTool.UI.Services;
@@ -48,6 +50,8 @@ namespace DatabaseBackupRestoreTool.UI.Forms
         private int _checkVersion;
         private CancellationTokenSource _operation;
 
+        private readonly RoleGate _gate;
+
         public DatabaseRestoreForm(
             IRestoreService restore,
             IBackupService backup,
@@ -55,7 +59,8 @@ namespace DatabaseBackupRestoreTool.UI.Forms
             INavigationService navigation,
             IDialogService dialogs,
             IStatusService status,
-            IAppLogger logger)
+            IAppLogger logger,
+            IAuthorizationService authorization)
         {
             _restore = restore;
             _backup = backup;
@@ -65,7 +70,10 @@ namespace DatabaseBackupRestoreTool.UI.Forms
             _status = status;
             _logger = logger.ForContext<DatabaseRestoreForm>();
 
+            _gate = new RoleGate(authorization, this, UpdateButtons);
             InitializeComponent();
+            _gate.ToolTip = toolTip;
+            Disposed += (sender, e) => _gate.Dispose();
             ApplyTheme();
             ShowNotConnected();
 
@@ -1124,7 +1132,7 @@ namespace DatabaseBackupRestoreTool.UI.Forms
             chkAuthorizeProduction.Enabled = inputs && current && assessment.RequiresProductionAuthorization;
 
             bool confirmed = current && assessment.CanStart && _restore.ValidateConfirmation(assessment, BuildConfirmation()) == null;
-            btnStart.Enabled = inputs && confirmed;
+            _gate.Apply(btnStart, AppPermission.RestoreDatabase, inputs && confirmed);
             btnStart.Text = replaces ? "&Replace Database" : "&Start Restore";
             if (_startIsDanger != replaces)
             {

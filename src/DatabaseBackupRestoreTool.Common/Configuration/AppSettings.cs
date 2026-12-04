@@ -43,5 +43,17 @@ namespace DatabaseBackupRestoreTool.Common.Configuration
         /// Null or empty when not configured.
         /// </summary>
         public string AppDatabaseConnectionString { get; set; }
+
+        /// <summary>
+        /// True when the &lt;connectionStrings&gt; section of the configuration file is encrypted (protected configuration,
+        /// for example with "DatabaseBackupRestoreTool.exe /protect-config").
+        /// </summary>
+        public bool AppDatabaseConnectionStringProtected { get; set; }
+
+        /// <summary>
+        /// Role used when the roles cannot be read from the application database (not configured, unavailable or an older
+        /// schema). Production operations, restores and the Settings page need roles from the database in any case.
+        /// </summary>
+        public string OfflineRole { get; set; } = "Developer";
     }
 }

@@ -19,6 +19,8 @@ namespace DatabaseBackupRestoreTool.Tests.Business
     [TestFixture]
     public class ScriptWorkspaceServiceTests
     {
+        private FakeAuthorization _authorization = new FakeAuthorization();
+
         private const string Folder = "database/scripts";
         private string _scriptsRoot;
         private FakeGitProvider _git;
@@ -31,6 +33,7 @@ namespace DatabaseBackupRestoreTool.Tests.Business
         [SetUp]
         public void SetUp()
         {
+            _authorization = new FakeAuthorization();
             _scriptsRoot = Path.Combine(Path.GetTempPath(), "dbrt-ws-" + Guid.NewGuid().ToString("N"));
             _git = new FakeGitProvider();
             _git.Tree.Clear();
@@ -42,7 +45,7 @@ namespace DatabaseBackupRestoreTool.Tests.Business
             _session = new AppSessionContext();
             _audit = new FakeAudit();
             _service = new ScriptWorkspaceService(_active, _git, new LocalScriptStore(), new AppSettings { ScriptsFolder = _scriptsRoot },
-                _session, _audit, new FakeCurrentUser(), new SystemClock(), new NullLogger());
+                _session, _audit, new FakeCurrentUser(), _authorization, new SystemClock(), new NullLogger());
             Activate("main", Folder);
         }
 

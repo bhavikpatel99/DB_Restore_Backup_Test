@@ -33,6 +33,7 @@ namespace DatabaseBackupRestoreTool.Data.DependencyInjection
             services.AddSingleton<ISqlObjectInspector, SqlObjectInspector>();
             services.AddSingleton<ITestRunRepository, TestRunRepository>();
             services.AddSingleton<IUserPreferencesStore, UserPreferencesStore>();
+            services.AddSingleton<ISecurityRepository, SecurityRepository>();
             return services;
         }
     }

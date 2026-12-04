@@ -1,0 +1,131 @@
+using System.Collections.Generic;
+using System.Linq;
+
+namespace DatabaseBackupRestoreTool.Common.Security
+{
+    /// <summary>Operations that are controlled by the user's <see cref="AppRole"/>.</summary>
+    public enum AppPermission
+    {
+        /// <summary>Execution history, test runs and reports.</summary>
+        ViewReports,
+
+        /// <summary>PDF, Excel, CSV and TXT exports.</summary>
+        ExportReports,
+
+        /// <summary>Testing connections and switching to saved connection profiles.</summary>
+        ConnectToDatabase,
+
+        /// <summary>Creating, changing and deleting connection profiles.</summary>
+        ManageConnectionProfiles,
+
+        /// <summary>Saving and deleting repository profiles.</summary>
+        ManageRepositories,
+
+        /// <summary>Downloading scripts and changing the execution order.</summary>
+        DownloadScripts,
+
+        /// <summary>Running SQL scripts (non-production databases).</summary>
+        ExecuteScripts,
+
+        /// <summary>Running test scripts and checks (non-production databases).</summary>
+        RunTests,
+
+        /// <summary>Taking backups (non-production databases).</summary>
+        CreateBackup,
+
+        /// <summary>Restoring backups.</summary>
+        RestoreDatabase,
+
+        /// <summary>Any execution, backup, restore or test on a production database.</summary>
+        ProductionOperations,
+
+        /// <summary>Reading the audit log.</summary>
+        ViewAuditLog,
+
+        /// <summary>Changing the security policy and purging the audit log.</summary>
+        ManageSettings,
+
+        /// <summary>Assigning roles to Windows accounts and groups.</summary>
+        ManageRoles
+    }
+
+    /// <summary>The role-permission matrix. Higher roles include every permission of lower roles.</summary>
+    public static class RolePermissions
+    {
+        private static readonly Dictionary<AppPermission, AppRole> Minimum = new Dictionary<AppPermission, AppRole>
+        {
+            { AppPermission.ViewReports, AppRole.Viewer },
+            { AppPermission.ExportReports, AppRole.Viewer },
+            { AppPermission.ConnectToDatabase, AppRole.Viewer },
+            { AppPermission.ManageConnectionProfiles, AppRole.Developer },
+            { AppPermission.ManageRepositories, AppRole.Developer },
+            { AppPermission.DownloadScripts, AppRole.Developer },
+            { AppPermission.ExecuteScripts, AppRole.Developer },
+            { AppPermission.RunTests, AppRole.Developer },
+            { AppPermission.CreateBackup, AppRole.Developer },
+            { AppPermission.RestoreDatabase, AppRole.Dba },
+            { AppPermission.ProductionOperations, AppRole.Dba },
+            { AppPermission.ViewAuditLog, AppRole.Dba },
+            { AppPermission.ManageSettings, AppRole.Administrator },
+            { AppPermission.ManageRoles, AppRole.Administrator }
+        };
+
+        /// <summary>Every permission, in declaration order.</summary>
+        public static IReadOnlyList<AppPermission> All { get; } = Minimum.Keys.OrderBy(p => (int)p).ToArray();
+
+        /// <summary>The lowest role that has the permission.</summary>
+        public static AppRole MinimumRole(AppPermission permission)
+        {
+            AppRole role;
+            return Minimum.TryGetValue(permission, out role) ? role : AppRole.Administrator;
+        }
+
+        public static bool Has(AppRole role, AppPermission permission)
+        {
+            return role != AppRole.None && role >= MinimumRole(permission);
+        }
+
+        public static IReadOnlyList<AppPermission> For(AppRole role)
+        {
+            return All.Where(p => Has(role, p)).ToArray();
+        }
+
+        /// <summary>Plain-language description, e.g. "run SQL scripts".</summary>
+        public static string Describe(AppPermission permission)
+        {
+            switch (permission)
+            {
+                case AppPermission.ViewReports:
+                    return "view the execution history and reports";
+                case AppPermission.ExportReports:
+                    return "export reports";
+                case AppPermission.ConnectToDatabase:
+                    return "connect to databases";
+                case AppPermission.ManageConnectionProfiles:
+                    return "save or delete connection profiles";
+                case AppPermission.ManageRepositories:
+                    return "save or delete repository profiles";
+                case AppPermission.DownloadScripts:
+                    return "download scripts or change their order";
+                case AppPermission.ExecuteScripts:
+                    return "execute SQL scripts";
+                case AppPermission.RunTests:
+                    return "run tests";
+                case AppPermission.CreateBackup:
+                    return "back up databases";
+                case AppPermission.RestoreDatabase:
+                    return "restore databases";
+                case AppPermission.ProductionOperations:
+                    return "change production databases";
+                case AppPermission.ViewAuditLog:
+                    return "view the audit log";
+                case AppPermission.ManageSettings:
+                    return "change the security settings";
+                case AppPermission.ManageRoles:
+                    return "assign roles";
+                default:
+                    return permission.ToString();
+            }
+        }
+    }
+}

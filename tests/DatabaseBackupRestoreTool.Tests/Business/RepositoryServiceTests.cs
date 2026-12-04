@@ -16,6 +16,8 @@ namespace DatabaseBackupRestoreTool.Tests.Business
     [TestFixture]
     public class RepositoryServiceTests
     {
+        private FakeAuthorization _authorization = new FakeAuthorization();
+
         private const string Token = "ghp_abcdefghijklmnopqrstuvwxyz0123456789";
 
         private FakeGitProvider _git;
@@ -29,6 +31,7 @@ namespace DatabaseBackupRestoreTool.Tests.Business
         [SetUp]
         public void SetUp()
         {
+            _authorization = new FakeAuthorization();
             _git = new FakeGitProvider();
             _profiles = new FakeRepositoryProfileRepository();
             _appDatabase = new FakeAppDatabase();
@@ -36,7 +39,7 @@ namespace DatabaseBackupRestoreTool.Tests.Business
             _session = new AppSessionContext();
             var protector = new FakeSecretProtector();
             _active = new ActiveRepositoryContext(protector);
-            _service = new RepositoryService(_git, _profiles, _appDatabase, protector, _active, _session, _audit, new FakeCurrentUser(), new SystemClock(), new NullLogger());
+            _service = new RepositoryService(_git, _profiles, _appDatabase, protector, _active, _session, _audit, new FakeCurrentUser(), _authorization, new SystemClock(), new NullLogger());
         }
 
         private static RepositoryRequest Request(string folder = "database/scripts", string token = Token)

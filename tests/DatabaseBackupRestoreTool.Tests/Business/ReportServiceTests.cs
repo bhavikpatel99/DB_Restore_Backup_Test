@@ -17,6 +17,8 @@ namespace DatabaseBackupRestoreTool.Tests.Business
     [TestFixture]
     public class ReportServiceTests
     {
+        private FakeAuthorization _authorization = new FakeAuthorization();
+
         private static readonly TimeZoneInfo PlusTwo = TimeZoneInfo.CreateCustomTimeZone("Test+2", TimeSpan.FromHours(2), "Test+2", "Test+2");
 
         private string _root;
@@ -32,6 +34,7 @@ namespace DatabaseBackupRestoreTool.Tests.Business
         [SetUp]
         public void SetUp()
         {
+            _authorization = new FakeAuthorization();
             _root = Path.Combine(Path.GetTempPath(), "dbrt-reports-" + Guid.NewGuid().ToString("N"));
             _executions = new FakeExecutionHistory();
             _testRuns = new FakeTestRunRepository();
@@ -40,7 +43,7 @@ namespace DatabaseBackupRestoreTool.Tests.Business
             _testingService = new FakeTestingService();
             _session = new AppSessionContext();
             _audit = new FakeAudit();
-            _service = new ReportService(_executions, _testRuns, _appDatabase, _executionService, _testingService, _session, _audit, new FakeCurrentUser(),
+            _service = new ReportService(_executions, _testRuns, _appDatabase, _executionService, _testingService, _session, _audit, new FakeCurrentUser(), _authorization,
                 new FixedClock(ReportSamples.Start.AddDays(1)), new NullLogger(), new AppSettings { ReportsFolder = _root })
             {
                 TimeZone = PlusTwo

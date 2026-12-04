@@ -110,6 +110,9 @@ namespace DatabaseBackupRestoreTool.Business.Models
         /// <summary>Pre-tick the backup: the user's preference, or always for production.</summary>
         public bool BackupRecommended { get; set; }
 
+        /// <summary>The security policy requires a backup first (production): the scripts only run with the backup.</summary>
+        public bool BackupRequired { get; set; }
+
         public bool RequiresAcknowledgement => Warnings.Any(w => w.Level == ExecutionWarningLevel.Attention);
 
         /// <summary>For a production database the user must type the database name.</summary>

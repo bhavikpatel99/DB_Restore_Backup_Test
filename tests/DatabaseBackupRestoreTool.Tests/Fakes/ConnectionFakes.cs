@@ -196,5 +196,6 @@ namespace DatabaseBackupRestoreTool.Tests.Fakes
         public string DisplayName => "tester";
         public string MachineName => "PC1";
         public bool IsElevatedAdministrator => false;
+        public System.Collections.Generic.IReadOnlyList<string> GroupNames { get; set; } = new[] { @"CONTOSO\Domain Users" };
     }
 }

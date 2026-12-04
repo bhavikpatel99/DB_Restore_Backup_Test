@@ -45,6 +45,7 @@ namespace DatabaseBackupRestoreTool.Business.Services
         private readonly IAppSessionContext _session;
         private readonly IAuditService _audit;
         private readonly ICurrentUserService _currentUser;
+        private readonly IAuthorizationService _authorization;
         private readonly IClock _clock;
         private readonly IAppLogger _logger;
         private int _running;
@@ -61,6 +62,7 @@ namespace DatabaseBackupRestoreTool.Business.Services
             IAppSessionContext session,
             IAuditService audit,
             ICurrentUserService currentUser,
+            IAuthorizationService authorization,
             IClock clock,
             IAppLogger logger)
         {
@@ -75,6 +77,7 @@ namespace DatabaseBackupRestoreTool.Business.Services
             _session = Guard.NotNull(session, nameof(session));
             _audit = Guard.NotNull(audit, nameof(audit));
             _currentUser = Guard.NotNull(currentUser, nameof(currentUser));
+            _authorization = Guard.NotNull(authorization, nameof(authorization));
             _clock = Guard.NotNull(clock, nameof(clock));
             _logger = Guard.NotNull(logger, nameof(logger)).ForContext<RestoreService>();
         }
@@ -344,6 +347,20 @@ namespace DatabaseBackupRestoreTool.Business.Services
             else if (connection.Settings.Environment == DatabaseEnvironment.Production)
             {
                 items.Add(new CheckItem(CheckLevel.Warning, "The connection profile is marked Production. " + target + " is not the profile's database, but it is on the same server."));
+            }
+
+            // 3b. Role and security policy.
+            string refusal = await _authorization.AuthorizeAsync(AppPermission.RestoreDatabase, target, cancellationToken).ConfigureAwait(false);
+            if (refusal == null && production.IsProduction)
+            {
+                refusal = await _authorization.AuthorizeProductionAsync(
+                    assessment.ReplacesExisting || assessment.AppliesToRestoring ? ProductionOperation.ReplaceDatabase : ProductionOperation.Restore,
+                    target, cancellationToken).ConfigureAwait(false);
+            }
+
+            if (refusal != null)
+            {
+                items.Add(new CheckItem(CheckLevel.Error, refusal));
             }
 
             if (assessment.ReplacesExisting && set.Type == BackupType.Full && !production.IsProduction

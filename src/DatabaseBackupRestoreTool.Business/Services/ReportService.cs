@@ -31,6 +31,7 @@ namespace DatabaseBackupRestoreTool.Business.Services
         private readonly IAppSessionContext _session;
         private readonly IAuditService _audit;
         private readonly ICurrentUserService _currentUser;
+        private readonly IAuthorizationService _authorization;
         private readonly IClock _clock;
         private readonly IAppLogger _logger;
         private readonly AppSettings _settings;
@@ -45,6 +46,7 @@ namespace DatabaseBackupRestoreTool.Business.Services
             IAppSessionContext session,
             IAuditService audit,
             ICurrentUserService currentUser,
+            IAuthorizationService authorization,
             IClock clock,
             IAppLogger logger,
             AppSettings settings,
@@ -58,6 +60,7 @@ namespace DatabaseBackupRestoreTool.Business.Services
             _session = Guard.NotNull(session, nameof(session));
             _audit = Guard.NotNull(audit, nameof(audit));
             _currentUser = Guard.NotNull(currentUser, nameof(currentUser));
+            _authorization = Guard.NotNull(authorization, nameof(authorization));
             _clock = Guard.NotNull(clock, nameof(clock));
             _logger = Guard.NotNull(logger, nameof(logger)).ForContext<ReportService>();
             _settings = Guard.NotNull(settings, nameof(settings));
@@ -267,6 +270,12 @@ namespace DatabaseBackupRestoreTool.Business.Services
             if (string.IsNullOrWhiteSpace(filePath))
             {
                 return OperationResult<string>.Failure("Choose a file to export to.");
+            }
+
+            string refusal = await _authorization.AuthorizeAsync(AppPermission.ExportReports, Path.GetFileName(filePath), cancellationToken).ConfigureAwait(false);
+            if (refusal != null)
+            {
+                return OperationResult<string>.Failure(refusal);
             }
 
             string path;

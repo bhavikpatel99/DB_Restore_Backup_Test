@@ -52,6 +52,7 @@ namespace DatabaseBackupRestoreTool.Business.Services
         private readonly IAppSessionContext _session;
         private readonly IAuditService _audit;
         private readonly ICurrentUserService _currentUser;
+        private readonly IAuthorizationService _authorization;
         private readonly IClock _clock;
         private readonly IAppLogger _logger;
         private readonly string _appVersion;
@@ -71,6 +72,7 @@ namespace DatabaseBackupRestoreTool.Business.Services
             IAppSessionContext session,
             IAuditService audit,
             ICurrentUserService currentUser,
+            IAuthorizationService authorization,
             IClock clock,
             IAppLogger logger,
             AppRuntimeInfo runtime = null,
@@ -86,6 +88,7 @@ namespace DatabaseBackupRestoreTool.Business.Services
             _session = Guard.NotNull(session, nameof(session));
             _audit = Guard.NotNull(audit, nameof(audit));
             _currentUser = Guard.NotNull(currentUser, nameof(currentUser));
+            _authorization = Guard.NotNull(authorization, nameof(authorization));
             _clock = Guard.NotNull(clock, nameof(clock));
             _logger = Guard.NotNull(logger, nameof(logger)).ForContext<ScriptExecutionService>();
             _appVersion = runtime == null ? null : runtime.Version;
@@ -112,6 +115,12 @@ namespace DatabaseBackupRestoreTool.Business.Services
             if (connection == null)
             {
                 return OperationResult<ExecutionPlan>.Failure("No database connection is active. Connect to the target database in Database Connections first.");
+            }
+
+            string refusal = await AuthorizeAsync(connection.IsProduction, connection.DatabaseName, cancellationToken).ConfigureAwait(false);
+            if (refusal != null)
+            {
+                return OperationResult<ExecutionPlan>.Failure(refusal);
             }
 
             ScriptWorkspace workspace = _workspace.Current;
@@ -148,7 +157,8 @@ namespace DatabaseBackupRestoreTool.Business.Services
                 BranchName = workspace.Repository == null ? null : workspace.Repository.Settings.BranchName,
                 CommitSha = workspace.Repository == null ? null : workspace.Repository.CommitSha,
                 ScriptFolderPath = workspace.Repository == null ? null : workspace.Repository.Settings.ScriptFolderPath,
-                LocalRoot = workspace.LocalRoot
+                LocalRoot = workspace.LocalRoot,
+                BackupRequired = connection.IsProduction && _authorization.Policy.RequireBackupBeforeProductionExecution
             };
 
             var scripts = new List<PlannedScript>();
@@ -265,6 +275,18 @@ namespace DatabaseBackupRestoreTool.Business.Services
                 });
                 return false;
             }
+        }
+
+        /// <summary>Role check (ExecuteScripts; production: DBA and the policy). Null when allowed.</summary>
+        private async Task<string> AuthorizeAsync(bool production, string databaseName, CancellationToken cancellationToken)
+        {
+            string refusal = await _authorization.AuthorizeAsync(AppPermission.ExecuteScripts, databaseName, cancellationToken).ConfigureAwait(false);
+            if (refusal == null && production)
+            {
+                refusal = await _authorization.AuthorizeProductionAsync(ProductionOperation.ScriptExecution, databaseName, cancellationToken).ConfigureAwait(false);
+            }
+
+            return refusal;
         }
 
         private List<ExecutionWarning> BuildWarnings(ExecutionPlan plan, ActiveConnection connection, ScriptWorkspace workspace, List<ExecutionWarning> warnings)
@@ -402,7 +424,8 @@ namespace DatabaseBackupRestoreTool.Business.Services
             Guard.NotNull(plan, nameof(plan));
             Guard.NotNull(confirmation, nameof(confirmation));
 
-            string refusal = Validate(plan, confirmation);
+            string refusal = Validate(plan, confirmation)
+                             ?? await AuthorizeAsync(plan.IsProduction, plan.DatabaseName, cancellationToken).ConfigureAwait(false);
             if (refusal != null)
             {
                 return NotStarted(plan, refusal);
@@ -450,6 +473,13 @@ namespace DatabaseBackupRestoreTool.Business.Services
             if (plan.RequiresAcknowledgement && !confirmation.WarningsAcknowledged)
             {
                 return "The warnings have not been acknowledged.";
+            }
+
+            if (plan.IsProduction && _authorization.Policy.RequireBackupBeforeProductionExecution && !confirmation.CreateBackup)
+            {
+                return plan.BackupAvailable
+                    ? "The security policy requires a backup before scripts run on a production database. Tick the backup option."
+                    : "The security policy requires a backup before scripts run on a production database, and no backup is possible: " + plan.BackupUnavailableReason;
             }
 
             if (confirmation.CreateBackup && !plan.BackupAvailable)

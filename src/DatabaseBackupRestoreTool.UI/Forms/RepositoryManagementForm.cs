@@ -13,7 +13,9 @@ using DatabaseBackupRestoreTool.Business.Validators;
 using DatabaseBackupRestoreTool.Common.Helpers;
 using DatabaseBackupRestoreTool.Common.Logging;
 using DatabaseBackupRestoreTool.Common.Models;
+using DatabaseBackupRestoreTool.Common.Security;
 using DatabaseBackupRestoreTool.UI.Controls;
+using DatabaseBackupRestoreTool.UI.Infrastructure;
 using DatabaseBackupRestoreTool.UI.Models;
 using DatabaseBackupRestoreTool.UI.Navigation;
 using DatabaseBackupRestoreTool.UI.Services;
@@ -45,12 +47,15 @@ namespace DatabaseBackupRestoreTool.UI.Forms
         private bool _profilesLoaded;
         private CancellationTokenSource _operation;
 
+        private readonly RoleGate _gate;
+
         public RepositoryManagementForm(
             IRepositoryService repositories,
             IActiveRepositoryContext activeRepository,
             IDialogService dialogs,
             IStatusService status,
-            IAppLogger logger)
+            IAppLogger logger,
+            IAuthorizationService authorization)
         {
             _repositories = repositories;
             _activeRepository = activeRepository;
@@ -58,7 +63,10 @@ namespace DatabaseBackupRestoreTool.UI.Forms
             _status = status;
             _logger = logger.ForContext<RepositoryManagementForm>();
 
+            _gate = new RoleGate(authorization, this, UpdateButtons);
             InitializeComponent();
+            _gate.ToolTip = toolTip;
+            Disposed += (sender, e) => _gate.Dispose();
             ApplyTheme();
             cboProvider.Items.Add(new ComboItem<GitProviderType>("GitHub", GitProviderType.GitHub));
             ResetForm();
@@ -396,8 +404,8 @@ namespace DatabaseBackupRestoreTool.UI.Forms
             ConnectionAwareEnable(!_isBusy);
             var selected = lstProfiles.SelectedItem as RepositoryProfile;
             btnUseProfile.Enabled = !_isBusy && selected != null;
-            btnDeleteProfile.Enabled = !_isBusy && selected != null;
-            btnUseRepository.Enabled = !_isBusy && _snapshot != null && SnapshotMatchesForm() && GatherSettings().ScriptFolderPath != null;
+            _gate.Apply(btnDeleteProfile, AppPermission.ManageRepositories, !_isBusy && selected != null);
+            _gate.Apply(btnUseRepository, AppPermission.ManageRepositories, !_isBusy && _snapshot != null && SnapshotMatchesForm() && GatherSettings().ScriptFolderPath != null);
             btnRefreshActive.Enabled = !_isBusy && _activeRepository.HasRepository;
             btnClearSelection.Enabled = !_isBusy && _activeRepository.HasRepository;
             btnCancel.Visible = _isBusy;

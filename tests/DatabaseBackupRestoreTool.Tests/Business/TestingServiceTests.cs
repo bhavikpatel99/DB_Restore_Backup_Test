@@ -19,6 +19,8 @@ namespace DatabaseBackupRestoreTool.Tests.Business
     [TestFixture]
     public class TestingServiceTests
     {
+        private FakeAuthorization _authorization = new FakeAuthorization();
+
         private string _root;
         private FakeWorkspaceService _workspace;
         private FakeBackupOperations _server;
@@ -51,6 +53,7 @@ namespace DatabaseBackupRestoreTool.Tests.Business
         [SetUp]
         public void SetUp()
         {
+            _authorization = new FakeAuthorization();
             _root = Path.Combine(Path.GetTempPath(), "testing-tests-" + Guid.NewGuid().ToString("N"));
             var infos = new List<ScriptFileInfo>();
             foreach (KeyValuePair<string, string> file in Files)
@@ -102,7 +105,7 @@ namespace DatabaseBackupRestoreTool.Tests.Business
                 Production = new ProductionAssessment()
             });
             _service = new TestingService(_connection, _workspace, new LocalScriptStore(), new SqlScriptAnalyzer(), _executor, _inspector, _server, _restores, _history, _appDatabase,
-                new ProductionDetector(new AppSettings { ProductionNamePatterns = new[] { "prod", "prd", "live", "production" } }), _session, _audit, new FakeCurrentUser(),
+                new ProductionDetector(new AppSettings { ProductionNamePatterns = new[] { "prod", "prd", "live", "production" } }), _session, _audit, new FakeCurrentUser(), _authorization,
                 new SystemClock(), new NullLogger(), new AppSettings());
         }
 

@@ -18,6 +18,8 @@ namespace DatabaseBackupRestoreTool.Tests.Business
     [TestFixture]
     public class ConnectionServiceTests
     {
+        private FakeAuthorization _authorization = new FakeAuthorization();
+
         private const string Password = "S3cr3t;Pass=word";
 
         private FakeProbe _probe;
@@ -31,6 +33,7 @@ namespace DatabaseBackupRestoreTool.Tests.Business
         [SetUp]
         public void SetUp()
         {
+            _authorization = new FakeAuthorization();
             _probe = new FakeProbe();
             _repository = new FakeProfileRepository();
             _appDatabase = new FakeAppDatabase();
@@ -41,7 +44,7 @@ namespace DatabaseBackupRestoreTool.Tests.Business
             _active = new ActiveConnectionContext(connectionStrings, protector);
             _service = new ConnectionService(_repository, _appDatabase, _probe, connectionStrings, protector, _active, _session,
                 new ProductionDetector(new AppSettings { ProductionNamePatterns = new[] { "prod" } }),
-                _audit, new FakeCurrentUser(), new SystemClock(), new NullLogger());
+                _audit, new FakeCurrentUser(), _authorization, new SystemClock(), new NullLogger());
         }
 
         private static ConnectionRequest SqlRequest(string profileName = "Recruitment - Test", string database = "RecruitmentDB")

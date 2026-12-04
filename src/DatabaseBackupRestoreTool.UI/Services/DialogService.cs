@@ -1,7 +1,9 @@
+using System;
 using System.Linq;
 using System.Windows.Forms;
 using DatabaseBackupRestoreTool.Common.Constants;
 using DatabaseBackupRestoreTool.Common.Logging;
+using DatabaseBackupRestoreTool.UI.Forms;
 
 namespace DatabaseBackupRestoreTool.UI.Services
 {
@@ -26,10 +28,17 @@ namespace DatabaseBackupRestoreTool.UI.Services
 
         public void ShowError(string title, string message, string details = null)
         {
-            string text = string.IsNullOrWhiteSpace(details)
-                ? message
-                : message + "\r\n\r\nDetails:\r\n" + _masker.Mask(details);
-            Show(title, text, MessageBoxButtons.OK, MessageBoxIcon.Error);
+            if (string.IsNullOrWhiteSpace(details))
+            {
+                Show(title, message, MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return;
+            }
+
+            // Short message first; the (masked) technical details are behind "Show Details" and can be copied.
+            string masked = _masker.Mask(details);
+            string firstLine = masked.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? string.Empty;
+            string text = masked.Length <= 300 && firstLine.Length == masked.Trim().Length ? message + "\r\n\r\n" + masked : message;
+            ErrorDialog.ShowError(ErrorDialog.FindOwner(), title, text, null, masked, null, false);
         }
 
         public bool Confirm(string title, string message)

@@ -90,12 +90,14 @@ namespace DatabaseBackupRestoreTool.UI.Forms
 
             chkSkipPrevious.Visible = plan.PreviouslyExecutedCount > 0;
             chkSkipPrevious.Text = string.Format(CultureInfo.CurrentCulture, "&Skip the {0} script(s) that already ran successfully on this database", plan.PreviouslyExecutedCount);
-            chkBackup.Enabled = plan.BackupAvailable;
-            chkBackup.Checked = plan.BackupAvailable && plan.BackupRecommended;
+            chkBackup.Enabled = plan.BackupAvailable && !plan.BackupRequired;
+            chkBackup.Checked = plan.BackupAvailable && (plan.BackupRecommended || plan.BackupRequired);
             lblBackupInfo.Text = plan.BackupAvailable
                 ? "To " + plan.BackupFolder + " on the SQL Server computer, for example " + plan.BackupFileName + ". If the backup fails, no script runs."
-                : "Not available: " + plan.BackupUnavailableReason + ".";
-            lblBackupInfo.ForeColor = plan.BackupAvailable ? AppTheme.TextSecondary : AppTheme.TextMuted;
+                  + (plan.BackupRequired ? " Required by the security policy for production databases." : string.Empty)
+                : "Not available: " + plan.BackupUnavailableReason + "."
+                  + (plan.BackupRequired ? " The security policy requires a backup before execution on production, so the scripts cannot run." : string.Empty);
+            lblBackupInfo.ForeColor = plan.BackupAvailable ? AppTheme.TextSecondary : (plan.BackupRequired ? AppTheme.Danger : AppTheme.TextMuted);
             chkAcknowledge.Visible = plan.RequiresAcknowledgement;
             chkAcknowledge.Checked = false;
             pnlProduction.Visible = plan.IsProduction;
@@ -158,7 +160,8 @@ namespace DatabaseBackupRestoreTool.UI.Forms
             bool acknowledged = !_plan.RequiresAcknowledgement || chkAcknowledge.Checked;
             bool typed = !_plan.IsProduction || string.Equals(txtConfirm.Text.Trim(), _plan.DatabaseName, StringComparison.OrdinalIgnoreCase);
             btnExecute.Text = count == 0 ? "Nothing to execute" : string.Format(CultureInfo.CurrentCulture, chkBackup.Checked ? "&Back up and execute {0}" : "&Execute {0} script(s)", count);
-            btnExecute.Enabled = count > 0 && acknowledged && typed;
+            bool backupSatisfied = !_plan.BackupRequired || (_plan.BackupAvailable && chkBackup.Checked);
+            btnExecute.Enabled = count > 0 && acknowledged && typed && backupSatisfied;
         }
 
         private void Input_Changed(object sender, EventArgs e)

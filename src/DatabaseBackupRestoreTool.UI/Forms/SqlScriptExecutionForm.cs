@@ -15,7 +15,9 @@ using DatabaseBackupRestoreTool.Common.Configuration;
 using DatabaseBackupRestoreTool.Common.Helpers;
 using DatabaseBackupRestoreTool.Common.Logging;
 using DatabaseBackupRestoreTool.Common.Models;
+using DatabaseBackupRestoreTool.Common.Security;
 using DatabaseBackupRestoreTool.UI.Controls;
+using DatabaseBackupRestoreTool.UI.Infrastructure;
 using DatabaseBackupRestoreTool.UI.Models;
 using DatabaseBackupRestoreTool.UI.Navigation;
 using DatabaseBackupRestoreTool.UI.Services;
@@ -60,6 +62,8 @@ namespace DatabaseBackupRestoreTool.UI.Forms
         private ExecutionSessionResult _lastSession;
         private string _resultsRoot;
 
+        private readonly RoleGate _gate;
+
         public SqlScriptExecutionForm(
             IScriptWorkspaceService workspaceService,
             IActiveRepositoryContext activeRepository,
@@ -69,7 +73,8 @@ namespace DatabaseBackupRestoreTool.UI.Forms
             INavigationService navigation,
             IDialogService dialogs,
             IStatusService status,
-            IAppLogger logger)
+            IAppLogger logger,
+            IAuthorizationService authorization)
         {
             _workspaceService = workspaceService;
             _activeRepository = activeRepository;
@@ -81,7 +86,10 @@ namespace DatabaseBackupRestoreTool.UI.Forms
             _status = status;
             _logger = logger.ForContext<SqlScriptExecutionForm>();
 
+            _gate = new RoleGate(authorization, this, UpdateButtons);
             InitializeComponent();
+            _gate.ToolTip = toolTip;
+            Disposed += (sender, e) => _gate.Dispose();
             ApplyTheme();
             ShowFileDetails(null);
             UpdateTarget();
@@ -1638,17 +1646,17 @@ namespace DatabaseBackupRestoreTool.UI.Forms
             bool hasLocal = _workspace != null && !_workspace.ManifestMismatch && _workspace.LocalCount > 0;
             bool canReorder = !_isBusy && hasLocal && _workspace.Manifest != null && txtSearch.Text.Trim().Length == 0 && !chkOnlyDifferences.Checked;
             int position = file == null || _workspace == null ? -1 : _workspace.Files.ToList().FindIndex(f => f.RelativePath == file.RelativePath);
-            btnRunSelected.Enabled = !_isBusy && hasLocal && _checked.Count > 0;
-            btnRunAll.Enabled = !_isBusy && hasLocal;
+            _gate.Apply(btnRunSelected, AppPermission.ExecuteScripts, !_isBusy && hasLocal && _checked.Count > 0);
+            _gate.Apply(btnRunAll, AppPermission.ExecuteScripts, !_isBusy && hasLocal);
             btnStop.Enabled = _isExecuting;
             btnClearResults.Enabled = !_isExecuting && (_results.Count > 0 || _liveLog.Count > 0);
             btnViewLogs.Enabled = true;
             cboFailurePolicy.Enabled = cboTransactionMode.Enabled = nudTimeout.Enabled = !_isExecuting;
-            btnMoveUp.Enabled = canReorder && position > 0;
-            btnMoveDown.Enabled = canReorder && position >= 0 && position < _workspace.Files.Count - 1;
-            btnResetOrder.Enabled = !_isBusy && _workspace != null && _workspace.HasCustomOrder;
+            _gate.Apply(btnMoveUp, AppPermission.DownloadScripts, canReorder && position > 0);
+            _gate.Apply(btnMoveDown, AppPermission.DownloadScripts, canReorder && position >= 0 && position < _workspace.Files.Count - 1);
+            _gate.Apply(btnResetOrder, AppPermission.DownloadScripts, !_isBusy && _workspace != null && _workspace.HasCustomOrder);
             btnCancelProgress.Visible = !_isExecuting;
-            btnDownload.Enabled = !_isBusy;
+            _gate.Apply(btnDownload, AppPermission.DownloadScripts, !_isBusy);
             btnRescan.Enabled = !_isBusy && hasRepository;
             btnOpenFolder.Enabled = hasRepository;
             btnSelectAll.Enabled = !_isBusy && _workspace != null && _workspace.LocalCount > 0;
