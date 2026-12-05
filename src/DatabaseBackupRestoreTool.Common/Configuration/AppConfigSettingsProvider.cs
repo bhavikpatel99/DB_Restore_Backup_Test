@@ -19,18 +19,21 @@ namespace DatabaseBackupRestoreTool.Common.Configuration
     {
         private readonly NameValueCollection _appSettings;
         private readonly string _appDatabaseConnectionString;
+        private readonly bool _connectionStringsProtected;
 
-        public AppConfigSettingsProvider(NameValueCollection appSettings, string appDatabaseConnectionString)
+        public AppConfigSettingsProvider(NameValueCollection appSettings, string appDatabaseConnectionString, bool connectionStringsProtected = false)
         {
             _appSettings = appSettings ?? new NameValueCollection();
             _appDatabaseConnectionString = appDatabaseConnectionString;
+            _connectionStringsProtected = connectionStringsProtected;
         }
 
         /// <summary>Creates a provider bound to the running application's configuration file.</summary>
         public static AppConfigSettingsProvider FromConfigurationFile()
         {
             ConnectionStringSettings appDb = ConfigurationManager.ConnectionStrings[AppConstants.AppDatabaseConnectionStringName];
-            return new AppConfigSettingsProvider(ConfigurationManager.AppSettings, appDb == null ? null : appDb.ConnectionString);
+            return new AppConfigSettingsProvider(ConfigurationManager.AppSettings, appDb == null ? null : appDb.ConnectionString,
+                ConfigurationProtection.IsConnectionStringsSectionProtected());
         }
 
         public AppSettings Load()
@@ -58,7 +61,9 @@ namespace DatabaseBackupRestoreTool.Common.Configuration
                     .Where(p => p.Length > 0)
                     .Distinct(StringComparer.OrdinalIgnoreCase)
                     .ToArray(),
-                AppDatabaseConnectionString = string.IsNullOrWhiteSpace(_appDatabaseConnectionString) ? null : _appDatabaseConnectionString.Trim()
+                AppDatabaseConnectionString = string.IsNullOrWhiteSpace(_appDatabaseConnectionString) ? null : _appDatabaseConnectionString.Trim(),
+                AppDatabaseConnectionStringProtected = _connectionStringsProtected,
+                OfflineRole = Get(ConfigKeys.OfflineRole) ?? "Developer"
             };
 
             return settings;

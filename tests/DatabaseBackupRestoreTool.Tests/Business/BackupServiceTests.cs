@@ -6,6 +6,7 @@ using DatabaseBackupRestoreTool.Business.Models;
 using DatabaseBackupRestoreTool.Business.Services;
 using DatabaseBackupRestoreTool.Common.Helpers;
 using DatabaseBackupRestoreTool.Common.Models;
+using DatabaseBackupRestoreTool.Common.Security;
 using DatabaseBackupRestoreTool.Data.SqlServer;
 using DatabaseBackupRestoreTool.Tests.Fakes;
 using NUnit.Framework;
@@ -15,6 +16,8 @@ namespace DatabaseBackupRestoreTool.Tests.Business
     [TestFixture]
     public class BackupServiceTests
     {
+        private FakeAuthorization _authorization = new FakeAuthorization();
+
         private FakeBackupOperations _operations;
         private FakeBackupHistory _history;
         private FakeAppDatabase _appDatabase;
@@ -27,6 +30,7 @@ namespace DatabaseBackupRestoreTool.Tests.Business
         [SetUp]
         public void SetUp()
         {
+            _authorization = new FakeAuthorization();
             _operations = new FakeBackupOperations();
             _history = new FakeBackupHistory();
             _appDatabase = new FakeAppDatabase();
@@ -40,7 +44,7 @@ namespace DatabaseBackupRestoreTool.Tests.Business
                 ServerInfo = new ServerConnectionInfo { ServerName = "SQL01", DatabaseName = "TargetDb", CanBackupDatabase = true },
                 Production = new ProductionAssessment()
             });
-            _service = new BackupService(_connection, _operations, _history, _appDatabase, _preferences, _session, _audit, new FakeCurrentUser(), new SystemClock(), new NullLogger());
+            _service = new BackupService(_connection, _operations, _history, _appDatabase, _preferences, _session, _audit, new FakeCurrentUser(), _authorization, TestProduction.Detector, new SystemClock(), new NullLogger());
         }
 
         private BackupRequest Request(BackupType type = BackupType.Full, string folder = @"D:\Backups", string file = "TargetDb_Full.bak")
@@ -51,6 +55,26 @@ namespace DatabaseBackupRestoreTool.Tests.Business
         private BackupResult Backup(BackupRequest request, IProgress<BackupProgress> progress = null, CancellationToken token = default(CancellationToken))
         {
             return _service.BackupAsync(request, progress, token).GetAwaiter().GetResult();
+        }
+
+        // ------------------------------------------------------------------ roles
+
+        [Test]
+        public void Viewers_cannot_back_up_and_developers_not_on_production()
+        {
+            _authorization.Role = AppRole.Viewer;
+            BackupResult viewer = Backup(Request());
+            Assert.That(viewer.Status, Is.EqualTo(BackupStatus.Failed));
+            Assert.That(viewer.Message, Does.Contain("back up databases"));
+
+            _authorization.Role = AppRole.Developer;
+            BackupRequest production = Request(file: "SalesProd_Full.bak");
+            production.DatabaseName = "SalesProd";
+            BackupResult developer = Backup(production);
+            Assert.That(developer.Status, Is.EqualTo(BackupStatus.Failed));
+            Assert.That(developer.Message, Does.Contain("DBA"));
+            Assert.That(_operations.Commands, Is.Empty);
+            Assert.That(_authorization.Denials, Has.Count.EqualTo(2));
         }
 
         // ------------------------------------------------------------------ availability

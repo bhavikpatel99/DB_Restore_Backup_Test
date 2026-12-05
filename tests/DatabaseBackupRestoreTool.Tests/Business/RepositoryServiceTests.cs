@@ -10,12 +10,15 @@ using DatabaseBackupRestoreTool.Data.GitHub;
 using DatabaseBackupRestoreTool.Data.Repositories;
 using DatabaseBackupRestoreTool.Tests.Fakes;
 using NUnit.Framework;
+using DatabaseBackupRestoreTool.Common.Security;
 
 namespace DatabaseBackupRestoreTool.Tests.Business
 {
     [TestFixture]
     public class RepositoryServiceTests
     {
+        private FakeAuthorization _authorization = new FakeAuthorization();
+
         private const string Token = "ghp_abcdefghijklmnopqrstuvwxyz0123456789";
 
         private FakeGitProvider _git;
@@ -29,6 +32,7 @@ namespace DatabaseBackupRestoreTool.Tests.Business
         [SetUp]
         public void SetUp()
         {
+            _authorization = new FakeAuthorization();
             _git = new FakeGitProvider();
             _profiles = new FakeRepositoryProfileRepository();
             _appDatabase = new FakeAppDatabase();
@@ -36,7 +40,7 @@ namespace DatabaseBackupRestoreTool.Tests.Business
             _session = new AppSessionContext();
             var protector = new FakeSecretProtector();
             _active = new ActiveRepositoryContext(protector);
-            _service = new RepositoryService(_git, _profiles, _appDatabase, protector, _active, _session, _audit, new FakeCurrentUser(), new SystemClock(), new NullLogger());
+            _service = new RepositoryService(_git, _profiles, _appDatabase, protector, _active, _session, _audit, new FakeCurrentUser(), _authorization, new SystemClock(), new NullLogger());
         }
 
         private static RepositoryRequest Request(string folder = "database/scripts", string token = Token)
@@ -294,5 +298,23 @@ namespace DatabaseBackupRestoreTool.Tests.Business
             Assert.That(_audit.Entries, Has.None.Contains(Token));
             Assert.That(_audit.Entries, Has.None.Contains("ghp_"));
         }
+
+        [Test]
+        public void Viewer_cannot_select_a_repository_or_delete_a_profile()
+        {
+            RepositoryRequest request = Request();
+            RepositorySnapshot snapshot = Load(request);
+            _authorization.Role = AppRole.Viewer;
+
+            UseRepositoryResult result = _service.UseRepositoryAsync(request, snapshot, CancellationToken.None).GetAwaiter().GetResult();
+            OperationResult deleted = _service.DeleteProfileAsync(1, CancellationToken.None).GetAwaiter().GetResult();
+
+            Assert.That(result.Succeeded, Is.False);
+            Assert.That(result.Message, Does.Contain("Viewer"));
+            Assert.That(_profiles.Profiles, Is.Empty);
+            Assert.That(_active.HasRepository, Is.False);
+            Assert.That(deleted.Succeeded, Is.False);
+        }
+
     }
 }

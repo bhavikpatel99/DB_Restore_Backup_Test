@@ -18,7 +18,7 @@ UI design and workflow for **all ten phases**. Each phase then implements its pa
 | Execution engine | GO batches; deterministic and configurable order; Stop on First Failure or Continue on Failure; cancel; live progress; no duplicate runs | Batches split with **Microsoft.SqlServer.TransactSql.ScriptDom**, not a regex, so a `GO` inside comments or strings is ignored; async ADO.NET with `CancellationToken` → `SqlCommand.Cancel` |
 | Backup / restore | Full, Differential and Log backups; destination as seen by the SQL Server **service**; verify; restore to a test database; production protection | All paths are validated **on the server** (`xp_fileexist` / `sys.dm_os_file_exists`). `RESTORE HEADERONLY/FILELISTONLY/VERIFYONLY`. Progress from `percent_complete` / `STATS` |
 | Testing module | Object checks, procedure tests, expected vs actual results, blocked on production | Test types are declared in metadata; destructive statements are detected with ScriptDom |
-| Reporting | Session and script-level results; PDF, Excel, CSV and TXT; history and search | Stored in the application database through stored procedures. Exports use PDFsharp-MigraDoc, ClosedXML and CsvHelper |
+| Reporting | Session and script-level results; PDF, Excel, CSV and TXT; history and search | Stored in the application database through stored procedures; searched with `usp_ExecutionSession_Search` / `usp_TestRun_Search`. One format-independent `ReportDocument` is rendered by four writers in `Common/Reporting` with no third-party packages (PDF 1.4 with the standard fonts, SpreadsheetML `.xlsx` through `System.IO.Compression`, RFC 4180 CSV, plain text) |
 | Security | No secrets in logs; audit trail; roles; SQL-injection safety; production guard | Masking logger, append-only audit table, stored procedures only, Windows-identity roles |
 
 Non-functional: responsive UI (everything async), resilient to an unavailable application
@@ -138,7 +138,7 @@ an execution is running.
 | Database Restore | `DatabaseRestoreForm` | 7 |
 | Script Testing | `SqlScriptTestingForm` | 8 |
 | Execution History / Reports | `ExecutionReportForm` | 9 |
-| Settings | `SettingsForm` | 10 |
+| Settings | `SettingsForm` ✅ | 10 |
 
 ---
 
@@ -168,9 +168,7 @@ Framework references: `System.Configuration` (App.config), `System.Security` (DP
 |---|---|---|
 | 3 ✅ | System.Text.Json 8.0.5 (+ `HttpClient`) | GitHub REST API v3 |
 | 5 ✅ | Microsoft.SqlServer.TransactSql.ScriptDom 180.140.0 (MIT, no dependencies) | GO batch splitting with the SQL Server lexer; syntax validation; detection of destructive statements (DROP, TRUNCATE, DELETE/UPDATE without WHERE, DROP COLUMN, ALTER DATABASE...) |
-| 9 | PDFsharp-MigraDoc | PDF report export (MIT licence) |
-| 9 | ClosedXML | Excel export (MIT licence) |
-| 9 | CsvHelper | CSV export |
+| 9 ✅ | *(none)* | PDFsharp-MigraDoc, ClosedXML and CsvHelper were planned. The reports need tables, text and colours only, so the exporters were written in `Common/Reporting` instead (framework reference `System.IO.Compression` for `.xlsx`). This keeps the deployment free of extra assemblies and their version conflicts on .NET Framework 4.8 |
 
 ---
 
@@ -213,7 +211,7 @@ erDiagram
 | `BackupHistory` | 6 ✅ | ServerName, DatabaseName, BackupType (Full/Differential/Log), IsCopyOnly, Purpose (Manual/PreExecution/PreRestore), FilePath (on the SQL Server computer), IsCompressed, HasChecksum, Status, Started/CompletedUtc, DurationMs, BackupSize/CompressedSize, BackupSetPosition, First/LastLsn, VerificationStatus/Message, ErrorNumber/Message, ExecutionSessionId (FK), ExecutedBy, MachineName |
 | `RestoreHistory` | 7 ✅ | ServerName, SourceFilePath, BackupSetPosition, BackupType, SourceServer/Database, BackupFinishDate, SourceBackupHistoryId (FK), TargetDatabaseName, ReplacedExisting, IsProductionTarget, WithRecovery, SafetyBackupHistoryId (FK) / SafetyBackupFile, Status, Started/CompletedUtc, DurationMs, VerificationStatus/Message, ErrorNumber/Message, AuthorizedBy (required for a replaced production database), ExecutedBy, MachineName. `ExecutionSession.RestoreStatus` notes scripts run against a database restored in the same application session |
 | `TestRun` / `TestCaseResult` | 8 ✅ | TestRunId (GUID), Server/Database, IsProduction, IsolationMode (RollBack/Commit; production must roll back), RunMode, Repository/Branch/CommitSha, RestoreHistoryId (FK: the restore that produced the test database), totals (passed/failed/warning/skipped), OverallStatus, StatusMessage, ExecutedBy, MachineName, AppVersion, Started/CompletedUtc, DurationMs · Sequence, Category (Script/Object/Module/Reference/Procedure), TestName, ObjectName, ScriptPath, FileSha256, Status, Expected, Actual, StartedUtc, DurationMs, ErrorNumber/Line/Message, Details |
-| `AppRole` / `AppUserRole` | 10 | Viewer, Developer, DBA, Administrator ↔ Windows accounts or groups |
+| `AppRole` / `AppUserRole` | 10 ✅ | RoleName, RoleRank (Viewer 1 … Administrator 4), Description · PrincipalName (Windows account or group, unique, case-insensitive), PrincipalType (User/Group), RoleName, Notes, GrantedBy, GrantedUtc. Security policy in `AppSetting` (`Security.*`) |
 
 Phase 1 stored procedures: `usp_App_GetSchemaInfo`, `usp_AuditLog_Insert`, `usp_AuditLog_GetRecent`,
 `usp_AuditLog_Purge`, `usp_AppSetting_Get`, `usp_AppSetting_Upsert`.
@@ -227,8 +225,15 @@ Phase 7 stored procedures: `usp_RestoreHistory_Start`, `_Complete`, `_List`; `us
 `@RestoreStatus`. Backup files are inspected with `RESTORE HEADERONLY` / `FILELISTONLY` and restored with parameterised
 `RESTORE DATABASE/LOG` statements.
 Phase 8 stored procedures: `usp_TestRun_Start`, `_SaveResults` (table type `dbo.TestCaseResultList`), `_Complete`, `_List`, `_Get`.
+Phase 9 stored procedures: `usp_ExecutionSession_Search`, `usp_TestRun_Search` (server, database, status, period, text; LIKE
+wildcards in the text are escaped by `dbo.ufn_LikeContains`), `usp_History_GetFilterValues`; indexes `IX_TestRun_StartedUtc`,
+`IX_ScriptExecution_Session`.
 Object checks read `sys.objects`, `sys.indexes`, `sys.schemas`, `sys.types`, `sys.triggers`, `sys.dm_sql_referenced_entities` and
 `sys.sql_expression_dependencies`; test scripts run through the Phase 5 batch executor inside a rolled-back transaction.
+Phase 10 stored procedures: `usp_Security_ResolveRole` (table type `dbo.PrincipalNameList`; with Windows authentication the
+identity and groups come from `ORIGINAL_LOGIN()` / `IS_MEMBER`), `usp_AppRole_List`, `usp_AppUserRole_List`, `_Save`, `_Delete`,
+`usp_AuditLog_Search`; `usp_AppSetting_Upsert` and `usp_AuditLog_Purge` validate and audit their changes. The administrative
+procedures are granted only to the database role `[DbToolAdministrator]`.
 
 ---
 
@@ -365,6 +370,6 @@ Planned execution sequence (Phase 5):
 | 5 | Script execution engine: Run Selected / Run All | Delivered |
 | 6 | Database backup | Delivered |
 | 7 | Database restore | Delivered |
-| 8 | SQL script testing module | **Delivered (this phase)** |
-| 9 | Execution logs, history and report exports | Planned |
-| 10 | Security hardening (roles, restrictions), error handling, full application testing | Planned |
+| 8 | SQL script testing module | Delivered |
+| 9 | Execution logs, history and report exports | Delivered |
+| 10 | Security hardening (roles, restrictions), error handling, full application testing | **Delivered (this phase)** |

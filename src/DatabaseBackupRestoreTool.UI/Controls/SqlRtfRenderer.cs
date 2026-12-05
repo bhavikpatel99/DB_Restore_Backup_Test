@@ -2,9 +2,11 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Globalization;
+using System.Linq;
 using System.Text;
 using DatabaseBackupRestoreTool.Business.Models;
 using DatabaseBackupRestoreTool.Common.Models;
+using DatabaseBackupRestoreTool.Common.Reporting;
 
 namespace DatabaseBackupRestoreTool.UI.Controls
 {
@@ -200,6 +202,130 @@ namespace DatabaseBackupRestoreTool.UI.Controls
             }
 
             return End(rtf);
+        }
+
+        /// <summary>
+        /// The summary of a report: title, subtitle, then each field section with its label and value (values coloured
+        /// by their meaning); tables are mentioned with their row count.
+        /// </summary>
+        public static string ReportSummary(ReportDocument document)
+        {
+            var rtf = Begin();
+            rtf.Append(@"\f1\fs18 ");
+            rtf.Append(@"\b\fs24\cf1 ");
+            Escape(rtf, document.Title ?? "Report");
+            rtf.Append(@"\b0\fs18\par").Append('\n');
+            if (!string.IsNullOrEmpty(document.Subtitle))
+            {
+                Colored(rtf, CMuted, document.Subtitle);
+                rtf.Append(@"\par").Append('\n');
+            }
+
+            foreach (ReportSection section in document.Sections)
+            {
+                var fields = section as ReportFieldsSection;
+                var table = section as ReportTableSection;
+                if (fields != null)
+                {
+                    rtf.Append(@"\pard\sb160\sa40\b\fs20\cf1 ");
+                    Escape(rtf, fields.Title ?? string.Empty);
+                    rtf.Append(@"\b0\fs18\par").Append('\n');
+                    // Labels are padded in a fixed-width font so the values line up in any RichTextBox (tab stops are not
+                    // honoured everywhere).
+                    int labelWidth = Math.Min(24, fields.Fields.Count == 0 ? 0 : fields.Fields.Max(f => (f.Label ?? string.Empty).Length) + 2);
+                    foreach (ReportField field in fields.Fields)
+                    {
+                        string value = ReportFormatting.DisplayValue(field.Value, document.TimeZone);
+                        rtf.Append(@"\pard\sa20\f0\fs17\cf").Append(CMuted).Append(' ');
+                        Escape(rtf, (field.Label ?? string.Empty).PadRight(labelWidth));
+                        rtf.Append(@"\f1\fs18\cf").Append(ToneColor(field.Tone, CText));
+                        bool strong = field.Tone != ReportTone.Neutral && field.Tone != ReportTone.Muted;
+                        rtf.Append(strong ? @"\b " : " ");
+                        string[] lines = (value.Length == 0 ? "-" : value).Replace("\r\n", "\n").Split('\n');
+                        for (int i = 0; i < lines.Length; i++)
+                        {
+                            if (i > 0)
+                            {
+                                rtf.Append(@"\line ");
+                            }
+
+                            Escape(rtf, lines[i]);
+                        }
+
+                        rtf.Append(strong ? @"\b0" : string.Empty).Append(@"\par").Append('\n');
+                    }
+                }
+                else if (table != null)
+                {
+                    rtf.Append(@"\pard\sb160\sa40\b\fs20\cf1 ");
+                    Escape(rtf, table.Title ?? string.Empty);
+                    rtf.Append(@"\b0\fs18\par").Append('\n');
+                    rtf.Append(@"\pard\cf").Append(CMuted).Append(' ');
+                    Escape(rtf, table.Rows.Count == 0 ? table.EmptyText : table.Rows.Count.ToString("N0", CultureInfo.CurrentCulture) + " row(s): see the \"" + table.Title + "\" tab.");
+                    rtf.Append(@"\par").Append('\n');
+                }
+            }
+
+            rtf.Append(@"\pard\sb160\cf").Append(CMuted).Append(@"\fs16 ");
+            Escape(rtf, "Generated " + ReportFormatting.DisplayValue(document.GeneratedUtc, document.TimeZone) + " by " + (document.GeneratedBy ?? "?")
+                        + ". Times are " + ReportFormatting.ZoneLabel(document.TimeZone, document.GeneratedUtc) + ".");
+            rtf.Append(@"\par").Append('\n');
+            return End(rtf);
+        }
+
+        /// <summary>The log of a report: time, level, source and message; errors red, warnings orange.</summary>
+        public static string ReportLog(IEnumerable<ReportLogLine> lines, TimeZoneInfo zone)
+        {
+            var rtf = Begin();
+            rtf.Append(@"\fs16 ");
+            foreach (ReportLogLine line in lines)
+            {
+                int color = ToneColor(line.Tone, CText);
+                rtf.Append(@"\cf").Append(CMuted).Append(' ');
+                Escape(rtf, ReportFormatting.ToZone(line.TimeUtc, zone).ToString("HH:mm:ss.fff", CultureInfo.InvariantCulture) + "  ");
+                rtf.Append(@"\cf").Append(color).Append(line.Tone == ReportTone.Danger ? @"\b " : " ");
+                string prefix = (line.Level ?? string.Empty).ToUpperInvariant().PadRight(8) + (line.Source ?? string.Empty).PadRight(6);
+                string[] parts = (line.Message ?? string.Empty).Replace("\r\n", "\n").Split('\n');
+                for (int i = 0; i < parts.Length; i++)
+                {
+                    Escape(rtf, (i == 0 ? prefix : new string(' ', 14 + prefix.Length)) + parts[i]);
+                    rtf.Append(@"\par").Append('\n');
+                }
+
+                if (line.Tone == ReportTone.Danger)
+                {
+                    rtf.Append(@"\b0 ");
+                }
+            }
+
+            return End(rtf);
+        }
+
+        /// <summary>Plain text of report log lines (when RTF cannot be shown).</summary>
+        public static string ReportLogText(IEnumerable<ReportLogLine> lines, TimeZoneInfo zone)
+        {
+            var text = new StringBuilder();
+            foreach (ReportLogLine line in lines)
+            {
+                text.Append(ReportFormatting.ToZone(line.TimeUtc, zone).ToString("HH:mm:ss.fff", CultureInfo.InvariantCulture)).Append("  ")
+                    .Append((line.Level ?? string.Empty).ToUpperInvariant().PadRight(8)).Append((line.Source ?? string.Empty).PadRight(6))
+                    .AppendLine((line.Message ?? string.Empty).Replace("\r\n", "\n").Replace("\n", Environment.NewLine + "    "));
+            }
+
+            return text.ToString();
+        }
+
+        private static int ToneColor(ReportTone tone, int neutral)
+        {
+            switch (tone)
+            {
+                case ReportTone.Success: return CComment;
+                case ReportTone.Danger: return CString;
+                case ReportTone.Warning: return CWarning;
+                case ReportTone.Muted: return CMuted;
+                case ReportTone.Info: return CKeyword;
+                default: return neutral;
+            }
         }
 
         private static string FormatLogPrefix(ExecutionLogRecord entry)

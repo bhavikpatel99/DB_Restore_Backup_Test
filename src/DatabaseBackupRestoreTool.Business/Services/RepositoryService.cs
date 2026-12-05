@@ -36,6 +36,7 @@ namespace DatabaseBackupRestoreTool.Business.Services
         private readonly IAppSessionContext _session;
         private readonly IAuditService _audit;
         private readonly ICurrentUserService _currentUser;
+        private readonly IAuthorizationService _authorization;
         private readonly IClock _clock;
         private readonly IAppLogger _logger;
         private readonly RepositorySettingsValidator _validator = new RepositorySettingsValidator();
@@ -49,6 +50,7 @@ namespace DatabaseBackupRestoreTool.Business.Services
             IAppSessionContext session,
             IAuditService audit,
             ICurrentUserService currentUser,
+            IAuthorizationService authorization,
             IClock clock,
             IAppLogger logger)
         {
@@ -60,6 +62,7 @@ namespace DatabaseBackupRestoreTool.Business.Services
             _session = Guard.NotNull(session, nameof(session));
             _audit = Guard.NotNull(audit, nameof(audit));
             _currentUser = Guard.NotNull(currentUser, nameof(currentUser));
+            _authorization = Guard.NotNull(authorization, nameof(authorization));
             _clock = Guard.NotNull(clock, nameof(clock));
             _logger = Guard.NotNull(logger, nameof(logger)).ForContext<RepositoryService>();
         }
@@ -183,6 +186,12 @@ namespace DatabaseBackupRestoreTool.Business.Services
                 return new UseRepositoryResult { Validation = validation, Message = "Correct the highlighted fields." };
             }
 
+            string refusal = await _authorization.AuthorizeAsync(AppPermission.ManageRepositories, settings.RepositoryOwner + "/" + settings.RepositoryName, cancellationToken).ConfigureAwait(false);
+            if (refusal != null)
+            {
+                return new UseRepositoryResult { Validation = validation, Message = refusal };
+            }
+
             string token = await ResolveTokenAsync(request, cancellationToken).ConfigureAwait(false);
             string protectedToken = string.IsNullOrEmpty(token) ? null : _protector.Protect(token);
             token = null;
@@ -299,6 +308,13 @@ namespace DatabaseBackupRestoreTool.Business.Services
 
         public async Task<OperationResult> DeleteProfileAsync(int repositoryProfileId, CancellationToken cancellationToken)
         {
+            string refusal = await _authorization.AuthorizeAsync(AppPermission.ManageRepositories,
+                "repository profile " + repositoryProfileId.ToString(CultureInfo.InvariantCulture), cancellationToken).ConfigureAwait(false);
+            if (refusal != null)
+            {
+                return OperationResult.Failure(refusal);
+            }
+
             try
             {
                 bool deleted = await _profiles.DeleteAsync(repositoryProfileId, _currentUser.UserName, cancellationToken).ConfigureAwait(false);

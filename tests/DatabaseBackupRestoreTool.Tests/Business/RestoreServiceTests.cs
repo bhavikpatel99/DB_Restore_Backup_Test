@@ -7,6 +7,7 @@ using DatabaseBackupRestoreTool.Business.Services;
 using DatabaseBackupRestoreTool.Common.Configuration;
 using DatabaseBackupRestoreTool.Common.Helpers;
 using DatabaseBackupRestoreTool.Common.Models;
+using DatabaseBackupRestoreTool.Common.Security;
 using DatabaseBackupRestoreTool.Data.SqlServer;
 using DatabaseBackupRestoreTool.Tests.Fakes;
 using NUnit.Framework;
@@ -16,6 +17,8 @@ namespace DatabaseBackupRestoreTool.Tests.Business
     [TestFixture]
     public class RestoreServiceTests
     {
+        private FakeAuthorization _authorization = new FakeAuthorization();
+
         private const string File = FakeRestoreOperations.FullBackup;
 
         private FakeBackupOperations _backupOperations;
@@ -31,6 +34,7 @@ namespace DatabaseBackupRestoreTool.Tests.Business
         [SetUp]
         public void SetUp()
         {
+            _authorization = new FakeAuthorization();
             _backupOperations = new FakeBackupOperations();
             _backupOperations.Server.ProductVersion = "16.0.4135.4";
             _backupOperations.Folders.Add(@"D:\Data");
@@ -53,9 +57,9 @@ namespace DatabaseBackupRestoreTool.Tests.Business
                 ServerInfo = new ServerConnectionInfo { ServerName = "SQL01", DatabaseName = database, CanBackupDatabase = true },
                 Production = new ProductionAssessment()
             });
-            var backup = new BackupService(_connection, _backupOperations, _backupHistory, _appDatabase, new FakeUserPreferences(), _session, _audit, new FakeCurrentUser(), new SystemClock(), new NullLogger());
+            var backup = new BackupService(_connection, _backupOperations, _backupHistory, _appDatabase, new FakeUserPreferences(), _session, _audit, new FakeCurrentUser(), _authorization, TestProduction.Detector, new SystemClock(), new NullLogger());
             _service = new RestoreService(_connection, _backupOperations, _operations, _history, _backupHistory, backup, _appDatabase,
-                new ProductionDetector(new AppSettings { ProductionNamePatterns = new[] { "prod", "prd", "live", "production" } }), _session, _audit, new FakeCurrentUser(), new SystemClock(), new NullLogger());
+                new ProductionDetector(new AppSettings { ProductionNamePatterns = new[] { "prod", "prd", "live", "production" } }), _session, _audit, new FakeCurrentUser(), _authorization, new SystemClock(), new NullLogger());
         }
 
         private void AddDatabase(string name, string state = "ONLINE")
@@ -425,6 +429,7 @@ namespace DatabaseBackupRestoreTool.Tests.Business
         [Test]
         public void Replacing_a_production_database_needs_authorisation_and_always_a_safety_backup()
         {
+            _authorization.CurrentPolicy.AllowRestoreOverProduction = true;
             AddDatabase("SalesProd");
             RestoreRequest request = Request("SalesProd");
             request.SafetyBackup = false;
@@ -444,6 +449,36 @@ namespace DatabaseBackupRestoreTool.Tests.Business
             Assert.That(_backupOperations.Commands.Single().DatabaseName, Is.EqualTo("SalesProd"));
             Assert.That(_history.Records.Single().IsProductionTarget, Is.True);
             Assert.That(_history.Records.Single().AuthorizedBy, Is.Not.Null);
+        }
+
+        [Test]
+        public void By_default_the_policy_forbids_replacing_a_production_database()
+        {
+            AddDatabase("SalesProd");
+            RestoreAssessment assessment = Assess(Request("SalesProd"));
+
+            Assert.That(assessment.CanStart, Is.False);
+            Assert.That(Errors(assessment), Does.Contain("security policy"));
+            RestoreResult result = Restore(Request("SalesProd"), Confirm("SalesProd", production: true));
+            Assert.That(result.Succeeded, Is.False);
+            Assert.That(result.DatabaseUnchanged, Is.True);
+            Assert.That(_operations.Commands, Is.Empty);
+            Assert.That(_backupOperations.Commands, Is.Empty, "not even the safety backup runs");
+        }
+
+        [Test]
+        public void Restores_need_the_dba_role()
+        {
+            _authorization.Role = AppRole.Developer;
+            RestoreAssessment assessment = Assess(Request("SalesDb_Test"));
+
+            Assert.That(assessment.CanStart, Is.False);
+            Assert.That(Errors(assessment), Does.Contain("restore databases"));
+            Assert.That(Restore(Request("SalesDb_Test")).Succeeded, Is.False);
+            Assert.That(_operations.Commands, Is.Empty);
+
+            _authorization.Role = AppRole.Dba;
+            Assert.That(Assess(Request("SalesDb_Test")).CanStart, Is.True, Errors(Assess(Request("SalesDb_Test"))));
         }
 
         [Test]

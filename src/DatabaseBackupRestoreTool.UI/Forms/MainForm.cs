@@ -32,6 +32,8 @@ namespace DatabaseBackupRestoreTool.UI.Forms
         private readonly ICurrentUserService _currentUser;
         private readonly AppRuntimeInfo _runtime;
         private readonly IAppLogger _logger;
+        private readonly IAuthorizationService _authorization;
+        private AccessSource _lastAnnouncedSource = AccessSource.Pending;
         private readonly Dictionary<AppModule, SidebarButton> _navigationButtons = new Dictionary<AppModule, SidebarButton>();
 
         public MainForm(
@@ -41,7 +43,8 @@ namespace DatabaseBackupRestoreTool.UI.Forms
             IStatusService status,
             ICurrentUserService currentUser,
             AppRuntimeInfo runtime,
-            IAppLogger logger)
+            IAppLogger logger,
+            IAuthorizationService authorization)
         {
             _navigation = navigation;
             _session = session;
@@ -50,6 +53,7 @@ namespace DatabaseBackupRestoreTool.UI.Forms
             _currentUser = currentUser;
             _runtime = runtime;
             _logger = logger.ForContext<MainForm>();
+            _authorization = authorization;
 
             InitializeComponent();
             ApplyTheme();
@@ -59,6 +63,7 @@ namespace DatabaseBackupRestoreTool.UI.Forms
             _session.Changed += Session_Changed;
             _dashboard.AppDatabaseStatusChanged += Dashboard_AppDatabaseStatusChanged;
             _status.StatusChanged += Status_StatusChanged;
+            _authorization.Changed += Authorization_Changed;
             Disposed += (sender, e) => Unsubscribe();
         }
 
@@ -66,8 +71,8 @@ namespace DatabaseBackupRestoreTool.UI.Forms
         {
             Text = AppConstants.ApplicationName;
             lblUserName.Text = _currentUser.DisplayName;
-            lblUserDetail.Text = _currentUser.MachineName + (_currentUser.IsElevatedAdministrator ? "  ·  Administrator" : "  ·  Windows user");
             toolTip.SetToolTip(lblUserName, _currentUser.UserName);
+            UpdateAccess();
             tsslVersion.Text = "v" + _runtime.Version;
             UpdateClock();
             clockTimer.Start();
@@ -247,6 +252,40 @@ namespace DatabaseBackupRestoreTool.UI.Forms
             });
         }
 
+        private void Authorization_Changed(object sender, EventArgs e)
+        {
+            RunOnUiThread(UpdateAccess);
+        }
+
+        /// <summary>Role in the sidebar footer; a status-bar warning when the roles are not configured or offline.</summary>
+        private void UpdateAccess()
+        {
+            UserAccess access = _authorization.Current;
+            lblUserDetail.Text = access.RoleText + "  ·  " + _currentUser.MachineName;
+            string tip = _currentUser.UserName + Environment.NewLine + access.Describe();
+            if (_currentUser.IsElevatedAdministrator)
+            {
+                tip += Environment.NewLine + "Running elevated (as administrator): not needed by this tool.";
+            }
+
+            toolTip.SetToolTip(lblUserDetail, tip);
+            toolTip.SetToolTip(lblUserName, tip);
+            if (access.Source == _lastAnnouncedSource)
+            {
+                return;
+            }
+
+            _lastAnnouncedSource = access.Source;
+            if (access.Source == AccessSource.RolesNotConfigured)
+            {
+                _status.SetStatus("No Administrator is assigned yet: every user has full access. Assign roles on the Settings page.", BadgeKind.Warning);
+            }
+            else if (access.Source == AccessSource.Offline)
+            {
+                _status.SetStatus("Roles cannot be read from the application database: working with the offline role (" + access.RoleText + ").", BadgeKind.Warning);
+            }
+        }
+
         private void Status_StatusChanged(object sender, StatusMessageEventArgs e)
         {
             RunOnUiThread(() =>
@@ -331,6 +370,7 @@ namespace DatabaseBackupRestoreTool.UI.Forms
             _session.Changed -= Session_Changed;
             _dashboard.AppDatabaseStatusChanged -= Dashboard_AppDatabaseStatusChanged;
             _status.StatusChanged -= Status_StatusChanged;
+            _authorization.Changed -= Authorization_Changed;
         }
     }
 }

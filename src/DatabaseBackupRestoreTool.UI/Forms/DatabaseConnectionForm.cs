@@ -16,6 +16,7 @@ using DatabaseBackupRestoreTool.Common.Logging;
 using DatabaseBackupRestoreTool.Common.Models;
 using DatabaseBackupRestoreTool.Common.Security;
 using DatabaseBackupRestoreTool.UI.Controls;
+using DatabaseBackupRestoreTool.UI.Infrastructure;
 using DatabaseBackupRestoreTool.UI.Models;
 using DatabaseBackupRestoreTool.UI.Navigation;
 using DatabaseBackupRestoreTool.UI.Services;
@@ -49,6 +50,8 @@ namespace DatabaseBackupRestoreTool.UI.Forms
         private CancellationTokenSource _operation;
         private readonly HashSet<Control> _fieldsWithErrors = new HashSet<Control>();
 
+        private readonly RoleGate _gate;
+
         public DatabaseConnectionForm(
             IConnectionService connection,
             IActiveConnectionContext activeConnection,
@@ -56,7 +59,8 @@ namespace DatabaseBackupRestoreTool.UI.Forms
             IStatusService status,
             ICurrentUserService currentUser,
             AppSettings settings,
-            IAppLogger logger)
+            IAppLogger logger,
+            IAuthorizationService authorization)
         {
             _connection = connection;
             _activeConnection = activeConnection;
@@ -66,7 +70,10 @@ namespace DatabaseBackupRestoreTool.UI.Forms
             _settings = settings;
             _logger = logger.ForContext<DatabaseConnectionForm>();
 
+            _gate = new RoleGate(authorization, this, UpdateButtons);
             InitializeComponent();
+            _gate.ToolTip = toolTip;
+            Disposed += (sender, e) => _gate.Dispose();
             ApplyTheme();
             InitializeChoices();
             ResetForm();
@@ -500,13 +507,13 @@ namespace DatabaseBackupRestoreTool.UI.Forms
             bool tested = IsCurrentSettingsTested();
             ConnectionProfile selected = lstProfiles.SelectedItem as ConnectionProfile;
             tlpFields.Enabled = !_isBusy;
-            btnTestConnection.Enabled = !_isBusy;
-            btnMakeConnection.Enabled = !_isBusy && tested;
+            _gate.Apply(btnTestConnection, AppPermission.ConnectToDatabase, !_isBusy);
+            _gate.Apply(btnMakeConnection, AppPermission.ConnectToDatabase, !_isBusy && tested);
             btnCancelTest.Visible = _isBusy;
             pbBusy.Visible = _isBusy;
             btnNewProfile.Enabled = !_isBusy;
-            btnConnectProfile.Enabled = !_isBusy && selected != null;
-            btnDeleteProfile.Enabled = !_isBusy && selected != null;
+            _gate.Apply(btnConnectProfile, AppPermission.ConnectToDatabase, !_isBusy && selected != null);
+            _gate.Apply(btnDeleteProfile, AppPermission.ManageConnectionProfiles, !_isBusy && selected != null);
             btnDisconnect.Enabled = !_isBusy && _activeConnection.IsConnected;
             lstProfiles.Enabled = !_isBusy;
             toolTip.SetToolTip(btnMakeConnection, tested

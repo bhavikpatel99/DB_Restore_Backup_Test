@@ -13,7 +13,9 @@ using DatabaseBackupRestoreTool.Common.Configuration;
 using DatabaseBackupRestoreTool.Common.Helpers;
 using DatabaseBackupRestoreTool.Common.Logging;
 using DatabaseBackupRestoreTool.Common.Models;
+using DatabaseBackupRestoreTool.Common.Security;
 using DatabaseBackupRestoreTool.UI.Controls;
+using DatabaseBackupRestoreTool.UI.Infrastructure;
 using DatabaseBackupRestoreTool.UI.Models;
 using DatabaseBackupRestoreTool.UI.Navigation;
 using DatabaseBackupRestoreTool.UI.Services;
@@ -50,6 +52,8 @@ namespace DatabaseBackupRestoreTool.UI.Forms
         private bool _suppressEvents;
         private CancellationTokenSource _operation;
 
+        private readonly RoleGate _gate;
+
         public SqlScriptTestingForm(
             ITestingService testing,
             IActiveConnectionContext activeConnection,
@@ -57,7 +61,8 @@ namespace DatabaseBackupRestoreTool.UI.Forms
             IDialogService dialogs,
             IStatusService status,
             IAppLogger logger,
-            AppSettings settings)
+            AppSettings settings,
+            IAuthorizationService authorization)
         {
             _testing = testing;
             _activeConnection = activeConnection;
@@ -67,7 +72,10 @@ namespace DatabaseBackupRestoreTool.UI.Forms
             _logger = logger.ForContext<SqlScriptTestingForm>();
             _timeoutSeconds = settings == null || settings.DefaultCommandTimeoutSeconds <= 0 ? 300 : settings.DefaultCommandTimeoutSeconds;
 
+            _gate = new RoleGate(authorization, this, UpdateButtons);
             InitializeComponent();
+            _gate.ToolTip = toolTip;
+            Disposed += (sender, e) => _gate.Dispose();
             ApplyTheme();
             ShowNotConnected();
 
@@ -1265,8 +1273,8 @@ namespace DatabaseBackupRestoreTool.UI.Forms
             bool inputs = !_isRunning && !_isBusy;
             bool anySelected = _checkedScripts.Any(p => _scripts.Any(s => string.Equals(s.Path, p, StringComparison.OrdinalIgnoreCase)))
                                || chkObjects.Checked || chkModules.Checked || chkReferences.Checked || _procedureInputs.Values.Any(p => p.Run);
-            btnRunSelected.Enabled = ready && inputs && anySelected;
-            btnRunAll.Enabled = ready && inputs;
+            _gate.Apply(btnRunSelected, AppPermission.RunTests, ready && inputs && anySelected);
+            _gate.Apply(btnRunAll, AppPermission.RunTests, ready && inputs);
             btnStop.Enabled = _isRunning;
             btnRefresh.Enabled = inputs;
             cboDatabase.Enabled = flpIsolation.Enabled = inputs && _target != null;

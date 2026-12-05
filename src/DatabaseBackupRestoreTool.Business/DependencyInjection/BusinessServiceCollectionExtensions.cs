@@ -15,6 +15,8 @@ namespace DatabaseBackupRestoreTool.Business.DependencyInjection
             services.AddSingleton<IWorkflowStateService, WorkflowStateService>();
             services.AddSingleton<IDashboardService, DashboardService>();
             services.AddSingleton<IAuditService, AuditService>();
+            services.AddSingleton<IAuthorizationService, AuthorizationService>();
+            services.AddSingleton<ISecurityAdministrationService, SecurityAdministrationService>();
             services.AddSingleton<IValidator<AppSettings>, AppSettingsValidator>();
             services.AddSingleton<IProductionDetector, ProductionDetector>();
             services.AddSingleton<IActiveConnectionContext, ActiveConnectionContext>();
@@ -26,6 +28,7 @@ namespace DatabaseBackupRestoreTool.Business.DependencyInjection
             services.AddSingleton<IRestoreService, RestoreService>();
             services.AddSingleton<ITestingService, TestingService>();
             services.AddSingleton<IScriptExecutionService, ScriptExecutionService>();
+            services.AddSingleton<IReportService, ReportService>();
             return services;
         }
     }

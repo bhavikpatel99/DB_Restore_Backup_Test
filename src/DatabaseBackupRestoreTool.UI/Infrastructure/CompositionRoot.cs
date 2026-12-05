@@ -48,6 +48,8 @@ namespace DatabaseBackupRestoreTool.UI.Infrastructure
             services.AddTransient<DatabaseBackupForm>();
             services.AddTransient<DatabaseRestoreForm>();
             services.AddTransient<SqlScriptTestingForm>();
+            services.AddTransient<ExecutionReportForm>();
+            services.AddTransient<SettingsForm>();
             services.AddTransient<ModulePlaceholderForm>();
             return services;
         }

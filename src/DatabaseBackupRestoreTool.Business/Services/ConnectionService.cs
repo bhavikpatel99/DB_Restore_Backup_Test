@@ -39,6 +39,7 @@ namespace DatabaseBackupRestoreTool.Business.Services
         private readonly IProductionDetector _productionDetector;
         private readonly IAuditService _audit;
         private readonly ICurrentUserService _currentUser;
+        private readonly IAuthorizationService _authorization;
         private readonly IClock _clock;
         private readonly IAppLogger _logger;
         private readonly ConnectionSettingsValidator _validator = new ConnectionSettingsValidator();
@@ -54,6 +55,7 @@ namespace DatabaseBackupRestoreTool.Business.Services
             IProductionDetector productionDetector,
             IAuditService audit,
             ICurrentUserService currentUser,
+            IAuthorizationService authorization,
             IClock clock,
             IAppLogger logger)
         {
@@ -67,6 +69,7 @@ namespace DatabaseBackupRestoreTool.Business.Services
             _productionDetector = Guard.NotNull(productionDetector, nameof(productionDetector));
             _audit = Guard.NotNull(audit, nameof(audit));
             _currentUser = Guard.NotNull(currentUser, nameof(currentUser));
+            _authorization = Guard.NotNull(authorization, nameof(authorization));
             _clock = Guard.NotNull(clock, nameof(clock));
             _logger = Guard.NotNull(logger, nameof(logger)).ForContext<ConnectionService>();
         }
@@ -103,6 +106,19 @@ namespace DatabaseBackupRestoreTool.Business.Services
                 return ValidationFailure(request.Settings, validation);
             }
 
+            string refusal = await _authorization.AuthorizeAsync(AppPermission.ConnectToDatabase, request.Settings.DisplayServer, cancellationToken).ConfigureAwait(false);
+            if (refusal != null)
+            {
+                return new ConnectionTestResult
+                {
+                    Succeeded = false,
+                    RequestedServer = request.Settings.DisplayServer,
+                    RequestedDatabase = request.Settings.DatabaseName,
+                    ErrorMessage = refusal,
+                    TestedAtUtc = DateTime.UtcNow
+                };
+            }
+
             _session.Update(s => s.HasConnectionDetails = true);
             string password = await ResolvePasswordAsync(request, cancellationToken).ConfigureAwait(false);
             ConnectionTestResult result = await RunTestAsync(request.Settings, password, cancellationToken).ConfigureAwait(false);
@@ -128,6 +144,12 @@ namespace DatabaseBackupRestoreTool.Business.Services
                 return new MakeConnectionResult { Validation = validation, Message = "Correct the highlighted fields." };
             }
 
+            string refusal = await _authorization.AuthorizeAsync(AppPermission.ConnectToDatabase, request.Settings.DisplayServer, cancellationToken).ConfigureAwait(false);
+            if (refusal != null)
+            {
+                return new MakeConnectionResult { Validation = validation, Message = refusal };
+            }
+
             _session.Update(s => s.HasConnectionDetails = true);
             string password = await ResolvePasswordAsync(request, cancellationToken).ConfigureAwait(false);
             ConnectionTestResult test = await RunTestAsync(request.Settings, password, cancellationToken).ConfigureAwait(false);
@@ -151,8 +173,13 @@ namespace DatabaseBackupRestoreTool.Business.Services
                 : null;
             password = null;
 
-            // Save the profile (best effort, except for user-correctable conflicts).
-            if (_appDatabase.IsConfigured)
+            // Save the profile (best effort, except for user-correctable conflicts). Viewers connect without saving.
+            string saveRefusal = _authorization.Has(AppPermission.ManageConnectionProfiles) ? null : _authorization.DescribeDenial(AppPermission.ManageConnectionProfiles);
+            if (saveRefusal != null)
+            {
+                result.ProfileWarning = "Connected for this session only. " + saveRefusal;
+            }
+            else if (_appDatabase.IsConfigured)
             {
                 try
                 {
@@ -197,6 +224,12 @@ namespace DatabaseBackupRestoreTool.Business.Services
             if (!_appDatabase.IsConfigured)
             {
                 return new MakeConnectionResult { Message = "Saved profiles are not available: the application database is not configured." };
+            }
+
+            string refusal = await _authorization.AuthorizeAsync(AppPermission.ConnectToDatabase, "profile " + connectionProfileId.ToString(CultureInfo.InvariantCulture), cancellationToken).ConfigureAwait(false);
+            if (refusal != null)
+            {
+                return new MakeConnectionResult { Message = refusal };
             }
 
             ConnectionProfile profile = await _profiles.GetAsync(connectionProfileId, _currentUser.UserName, cancellationToken).ConfigureAwait(false);
@@ -298,6 +331,13 @@ namespace DatabaseBackupRestoreTool.Business.Services
 
         public async Task<OperationResult> DeleteProfileAsync(int connectionProfileId, CancellationToken cancellationToken)
         {
+            string refusal = await _authorization.AuthorizeAsync(AppPermission.ManageConnectionProfiles,
+                "profile " + connectionProfileId.ToString(CultureInfo.InvariantCulture), cancellationToken).ConfigureAwait(false);
+            if (refusal != null)
+            {
+                return OperationResult.Failure(refusal);
+            }
+
             try
             {
                 bool deleted = await _profiles.DeleteAsync(connectionProfileId, _currentUser.UserName, cancellationToken).ConfigureAwait(false);

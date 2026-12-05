@@ -13,12 +13,15 @@ using DatabaseBackupRestoreTool.Data.LocalScripts;
 using DatabaseBackupRestoreTool.Tests.Fakes;
 using NUnit.Framework;
 using IOFile = System.IO.File;
+using DatabaseBackupRestoreTool.Common.Security;
 
 namespace DatabaseBackupRestoreTool.Tests.Business
 {
     [TestFixture]
     public class ScriptWorkspaceServiceTests
     {
+        private FakeAuthorization _authorization = new FakeAuthorization();
+
         private const string Folder = "database/scripts";
         private string _scriptsRoot;
         private FakeGitProvider _git;
@@ -31,6 +34,7 @@ namespace DatabaseBackupRestoreTool.Tests.Business
         [SetUp]
         public void SetUp()
         {
+            _authorization = new FakeAuthorization();
             _scriptsRoot = Path.Combine(Path.GetTempPath(), "dbrt-ws-" + Guid.NewGuid().ToString("N"));
             _git = new FakeGitProvider();
             _git.Tree.Clear();
@@ -42,7 +46,7 @@ namespace DatabaseBackupRestoreTool.Tests.Business
             _session = new AppSessionContext();
             _audit = new FakeAudit();
             _service = new ScriptWorkspaceService(_active, _git, new LocalScriptStore(), new AppSettings { ScriptsFolder = _scriptsRoot },
-                _session, _audit, new FakeCurrentUser(), new SystemClock(), new NullLogger());
+                _session, _audit, new FakeCurrentUser(), _authorization, new SystemClock(), new NullLogger());
             Activate("main", Folder);
         }
 
@@ -379,5 +383,19 @@ namespace DatabaseBackupRestoreTool.Tests.Business
             Assert.That(_service.ScanAsync(CancellationToken.None).GetAwaiter().GetResult().Succeeded, Is.False);
             Assert.That(_service.GetLocalRoot(), Is.Null);
         }
+
+        [Test]
+        public void Viewer_cannot_download_scripts_or_change_the_order()
+        {
+            _authorization.Role = AppRole.Viewer;
+
+            SyncResult result = Download();
+            OperationResult<ScriptWorkspace> order = _service.SetExecutionOrderAsync(new[] { Folder + "/2_Tables.sql" }, CancellationToken.None).GetAwaiter().GetResult();
+
+            Assert.That(result.Message, Does.Contain("Viewer"));
+            Assert.That(Directory.Exists(_scriptsRoot) ? Directory.GetFiles(_scriptsRoot, "*.sql", SearchOption.AllDirectories) : new string[0], Is.Empty);
+            Assert.That(order.Succeeded, Is.False);
+        }
+
     }
 }

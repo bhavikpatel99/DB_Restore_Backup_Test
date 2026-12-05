@@ -49,6 +49,7 @@ namespace DatabaseBackupRestoreTool.Business.Services
         private readonly IAppSessionContext _session;
         private readonly IAuditService _audit;
         private readonly ICurrentUserService _currentUser;
+        private readonly IAuthorizationService _authorization;
         private readonly IClock _clock;
         private readonly IAppLogger _logger;
         private readonly object _sync = new object();
@@ -65,6 +66,7 @@ namespace DatabaseBackupRestoreTool.Business.Services
             IAppSessionContext session,
             IAuditService audit,
             ICurrentUserService currentUser,
+            IAuthorizationService authorization,
             IClock clock,
             IAppLogger logger)
         {
@@ -75,6 +77,7 @@ namespace DatabaseBackupRestoreTool.Business.Services
             _session = Guard.NotNull(session, nameof(session));
             _audit = Guard.NotNull(audit, nameof(audit));
             _currentUser = Guard.NotNull(currentUser, nameof(currentUser));
+            _authorization = Guard.NotNull(authorization, nameof(authorization));
             _clock = Guard.NotNull(clock, nameof(clock));
             _logger = Guard.NotNull(logger, nameof(logger)).ForContext<ScriptWorkspaceService>();
         }
@@ -158,6 +161,14 @@ namespace DatabaseBackupRestoreTool.Business.Services
             string root = workspace.LocalRoot;
             var result = new SyncResult { CommitSha = active.CommitSha, LocalRoot = root };
             Stopwatch stopwatch = Stopwatch.StartNew();
+
+            string refusal = await _authorization.AuthorizeAsync(AppPermission.DownloadScripts, active.FullName, cancellationToken).ConfigureAwait(false);
+            if (refusal != null)
+            {
+                result.Message = refusal;
+                result.Failed.Add(new KeyValuePair<string, string>(root, refusal));
+                return result;
+            }
 
             if (plan.RequiresArchive)
             {
@@ -626,6 +637,12 @@ namespace DatabaseBackupRestoreTool.Business.Services
             if (active == null)
             {
                 return OperationResult<ScriptWorkspace>.Failure("No repository is selected.");
+            }
+
+            string refusal = await _authorization.AuthorizeAsync(AppPermission.DownloadScripts, "execution order", cancellationToken).ConfigureAwait(false);
+            if (refusal != null)
+            {
+                return OperationResult<ScriptWorkspace>.Failure(refusal);
             }
 
             string root = ResolveLocalRoot(active);

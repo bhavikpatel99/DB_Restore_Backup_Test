@@ -8,6 +8,7 @@ using DatabaseBackupRestoreTool.Business.Models;
 using DatabaseBackupRestoreTool.Business.Services;
 using DatabaseBackupRestoreTool.Common.Helpers;
 using DatabaseBackupRestoreTool.Common.Models;
+using DatabaseBackupRestoreTool.Common.Security;
 using DatabaseBackupRestoreTool.Data.LocalScripts;
 using DatabaseBackupRestoreTool.Data.SqlServer;
 using DatabaseBackupRestoreTool.Tests.Fakes;
@@ -18,6 +19,8 @@ namespace DatabaseBackupRestoreTool.Tests.Business
     [TestFixture]
     public class ScriptExecutionServiceTests
     {
+        private FakeAuthorization _authorization = new FakeAuthorization();
+
         private string _root;
         private FakeWorkspaceService _workspace;
         private ActiveConnectionContext _connection;
@@ -32,6 +35,7 @@ namespace DatabaseBackupRestoreTool.Tests.Business
         [SetUp]
         public void SetUp()
         {
+            _authorization = new FakeAuthorization();
             _root = Path.Combine(Path.GetTempPath(), "dbrt-exec-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(_root);
             _workspace = new FakeWorkspaceService();
@@ -43,7 +47,7 @@ namespace DatabaseBackupRestoreTool.Tests.Business
             _session = new AppSessionContext();
             _audit = new FakeAudit();
             _service = new ScriptExecutionService(_connection, _workspace, new LocalScriptStore(), new SqlScriptAnalyzer(), _executor, _history, _appDatabase,
-                _session, _audit, new FakeCurrentUser(), new SystemClock(), new NullLogger());
+                _session, _audit, new FakeCurrentUser(), _authorization, new SystemClock(), new NullLogger());
 
             AddScript("01_Tables.sql", "CREATE TABLE dbo.A (Id int);\r\nGO\r\nINSERT INTO dbo.A VALUES (1);\r\nGO 2\r\n");
             AddScript("02_Procs.sql", "CREATE PROCEDURE dbo.P AS SELECT 1;\r\nGO\r\nPRINT 'done';\r\n");
@@ -151,6 +155,7 @@ namespace DatabaseBackupRestoreTool.Tests.Business
         [Test]
         public void Production_requires_the_typed_database_name()
         {
+            _authorization.CurrentPolicy.RequireBackupBeforeProductionExecution = false;
             Connect(DatabaseEnvironment.Production, production: true);
             ExecutionPlan plan = Prepare();
 
@@ -165,6 +170,72 @@ namespace DatabaseBackupRestoreTool.Tests.Business
             ExecutionSessionResult accepted = Execute(plan, new ExecutionConfirmation { WarningsAcknowledged = true, TypedConfirmation = " targetdb " });
             Assert.That(accepted.OverallStatus, Is.EqualTo(ExecutionOverallStatus.Success));
             Assert.That(_history.Started.Single().IsProduction, Is.True);
+        }
+
+        [Test]
+        public void A_viewer_can_neither_review_nor_execute_scripts()
+        {
+            _authorization.Role = AppRole.Viewer;
+            OperationResult<ExecutionPlan> prepared = _service.PrepareAsync(new ExecutionRequest { Mode = ExecutionRunMode.RunAll, CommandTimeoutSeconds = 30 }, CancellationToken.None)
+                .GetAwaiter().GetResult();
+            Assert.That(prepared.Succeeded, Is.False);
+            Assert.That(prepared.Message, Does.Contain("execute SQL scripts"));
+
+            // A plan reviewed before the role was lowered is refused as well.
+            _authorization.Role = AppRole.Developer;
+            ExecutionPlan plan = Prepare();
+            _authorization.Role = AppRole.Viewer;
+            ExecutionSessionResult result = Execute(plan);
+            Assert.That(result.Started, Is.False);
+            Assert.That(_executor.Batches, Is.Empty);
+            Assert.That(_history.Started, Is.Empty);
+        }
+
+        [Test]
+        public void A_developer_cannot_execute_on_production()
+        {
+            _authorization.Role = AppRole.Developer;
+            Connect(DatabaseEnvironment.Production, production: true);
+            OperationResult<ExecutionPlan> prepared = _service.PrepareAsync(new ExecutionRequest { Mode = ExecutionRunMode.RunAll, CommandTimeoutSeconds = 30 }, CancellationToken.None)
+                .GetAwaiter().GetResult();
+
+            Assert.That(prepared.Succeeded, Is.False);
+            Assert.That(prepared.Message, Does.Contain("DBA"));
+
+            _authorization.Role = AppRole.Dba;
+            Assert.That(Prepare().IsProduction, Is.True, "a DBA may review production executions");
+        }
+
+        [Test]
+        public void The_policy_can_forbid_production_execution_for_everyone()
+        {
+            _authorization.CurrentPolicy.AllowProductionScriptExecution = false;
+            Connect(DatabaseEnvironment.Production, production: true);
+            OperationResult<ExecutionPlan> prepared = _service.PrepareAsync(new ExecutionRequest { Mode = ExecutionRunMode.RunAll, CommandTimeoutSeconds = 30 }, CancellationToken.None)
+                .GetAwaiter().GetResult();
+
+            Assert.That(prepared.Succeeded, Is.False);
+            Assert.That(prepared.Message, Does.Contain("security policy"));
+
+            Connect(DatabaseEnvironment.Test, production: false);
+            Assert.That(Prepare().IsProduction, Is.False, "non-production databases are not affected");
+        }
+
+        [Test]
+        public void The_policy_requires_a_backup_before_production_execution()
+        {
+            Connect(DatabaseEnvironment.Production, production: true);
+            ExecutionPlan plan = Prepare();
+            Assert.That(plan.BackupRequired, Is.True);
+            Assert.That(plan.BackupAvailable, Is.False, "no backup service in this test");
+
+            ExecutionSessionResult result = Execute(plan, new ExecutionConfirmation { WarningsAcknowledged = true, TypedConfirmation = "TargetDb" });
+            Assert.That(result.Started, Is.False);
+            Assert.That(result.Message, Does.Contain("requires a backup"));
+            Assert.That(_executor.Batches, Is.Empty);
+
+            Connect(DatabaseEnvironment.Test, production: false);
+            Assert.That(Prepare().BackupRequired, Is.False);
         }
 
         [Test]
@@ -244,6 +315,21 @@ namespace DatabaseBackupRestoreTool.Tests.Business
             Assert.That(progress.Last().Kind, Is.EqualTo(ExecutionProgressKind.SessionCompleted));
             Assert.That(_executor.Events.First(), Is.EqualTo("LOCK"));
             Assert.That(_executor.LocksReleased, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void The_last_result_is_kept_for_the_reports()
+        {
+            Assert.That(_service.LastResult, Is.Null);
+
+            ExecutionSessionResult result = Execute(Prepare());
+
+            Assert.That(_service.LastResult, Is.SameAs(result));
+            Assert.That(result.ExecutedBy, Is.EqualTo(@"CONTOSO\tester"));
+            Assert.That(result.MachineName, Is.Not.Empty);
+            Assert.That(result.BackupStatus, Is.EqualTo("NotRequested"));
+            Assert.That(result.RestoreStatus, Is.EqualTo("NotApplicable"));
+            Assert.That(_history.Completed.Single().BackupStatus, Is.EqualTo(result.BackupStatus));
         }
 
         [Test]
@@ -507,9 +593,9 @@ namespace DatabaseBackupRestoreTool.Tests.Business
         private ScriptExecutionService WithBackup(FakeBackupOperations operations, FakeUserPreferences preferences = null)
         {
             var backup = new BackupService(_connection, operations, new FakeBackupHistory(), _appDatabase, preferences ?? new FakeUserPreferences(), _session, _audit,
-                new FakeCurrentUser(), new SystemClock(), new NullLogger());
+                new FakeCurrentUser(), _authorization, TestProduction.Detector, new SystemClock(), new NullLogger());
             return new ScriptExecutionService(_connection, _workspace, new LocalScriptStore(), new SqlScriptAnalyzer(), _executor, _history, _appDatabase,
-                _session, _audit, new FakeCurrentUser(), new SystemClock(), new NullLogger(), null, backup);
+                _session, _audit, new FakeCurrentUser(), _authorization, new SystemClock(), new NullLogger(), null, backup);
         }
 
         [Test]

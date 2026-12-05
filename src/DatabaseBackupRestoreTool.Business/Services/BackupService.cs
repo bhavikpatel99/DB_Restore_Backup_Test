@@ -40,6 +40,8 @@ namespace DatabaseBackupRestoreTool.Business.Services
         private readonly IAppSessionContext _session;
         private readonly IAuditService _audit;
         private readonly ICurrentUserService _currentUser;
+        private readonly IAuthorizationService _authorization;
+        private readonly IProductionDetector _productionDetector;
         private readonly IClock _clock;
         private readonly IAppLogger _logger;
         private readonly object _cacheSync = new object();
@@ -56,6 +58,8 @@ namespace DatabaseBackupRestoreTool.Business.Services
             IAppSessionContext session,
             IAuditService audit,
             ICurrentUserService currentUser,
+            IAuthorizationService authorization,
+            IProductionDetector productionDetector,
             IClock clock,
             IAppLogger logger)
         {
@@ -67,6 +71,8 @@ namespace DatabaseBackupRestoreTool.Business.Services
             _session = Guard.NotNull(session, nameof(session));
             _audit = Guard.NotNull(audit, nameof(audit));
             _currentUser = Guard.NotNull(currentUser, nameof(currentUser));
+            _authorization = Guard.NotNull(authorization, nameof(authorization));
+            _productionDetector = Guard.NotNull(productionDetector, nameof(productionDetector));
             _clock = Guard.NotNull(clock, nameof(clock));
             _logger = Guard.NotNull(logger, nameof(logger)).ForContext<BackupService>();
         }
@@ -403,6 +409,12 @@ namespace DatabaseBackupRestoreTool.Business.Services
                 return Refuse(result, request.Purpose == BackupPurpose.PreRestore
                     ? "A backup before a restore must be a full, copy-only backup."
                     : "A backup before script execution must be a full, copy-only backup.", log);
+            }
+
+            string refusal = await AuthorizeAsync(request.DatabaseName, cancellationToken).ConfigureAwait(false);
+            if (refusal != null)
+            {
+                return Refuse(result, refusal, log);
             }
 
             if (Interlocked.CompareExchange(ref _running, 1, 0) != 0)
@@ -783,6 +795,20 @@ namespace DatabaseBackupRestoreTool.Business.Services
             {
                 _logger.Warning(ex, "Saving the user preferences failed");
             }
+        }
+
+        /// <summary>CreateBackup; a production database also needs DBA. Null when allowed.</summary>
+        private async Task<string> AuthorizeAsync(string databaseName, CancellationToken cancellationToken)
+        {
+            string refusal = await _authorization.AuthorizeAsync(AppPermission.CreateBackup, databaseName, cancellationToken).ConfigureAwait(false);
+            ActiveConnection connection = _activeConnection.Current;
+            if (refusal == null && connection != null && !string.IsNullOrWhiteSpace(databaseName)
+                && _productionDetector.AssessDatabase(connection.Settings, databaseName.Trim()).IsProduction)
+            {
+                refusal = await _authorization.AuthorizeProductionAsync(ProductionOperation.Backup, databaseName.Trim(), cancellationToken).ConfigureAwait(false);
+            }
+
+            return refusal;
         }
 
         private BackupResult Refuse(BackupResult result, string message, List<string> log)

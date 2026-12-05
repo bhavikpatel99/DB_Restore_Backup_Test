@@ -110,6 +110,9 @@ namespace DatabaseBackupRestoreTool.Business.Models
         /// <summary>Pre-tick the backup: the user's preference, or always for production.</summary>
         public bool BackupRecommended { get; set; }
 
+        /// <summary>The security policy requires a backup first (production): the scripts only run with the backup.</summary>
+        public bool BackupRequired { get; set; }
+
         public bool RequiresAcknowledgement => Warnings.Any(w => w.Level == ExecutionWarningLevel.Attention);
 
         /// <summary>For a production database the user must type the database name.</summary>
@@ -224,5 +227,15 @@ namespace DatabaseBackupRestoreTool.Business.Models
 
         public string HistoryError { get; set; }
         public string Message { get; set; }
+
+        /// <summary>NotRequested, Succeeded or Failed (as stored in the history).</summary>
+        public string BackupStatus { get; set; } = "NotRequested";
+
+        /// <summary>NotApplicable, Succeeded or Failed: whether the scripts ran against a database restored with the tool.</summary>
+        public string RestoreStatus { get; set; } = "NotApplicable";
+
+        public string ExecutedBy { get; set; }
+        public string MachineName { get; set; }
+        public string AppVersion { get; set; }
     }
 }

@@ -13,12 +13,15 @@ using DatabaseBackupRestoreTool.Data.SqlServer;
 using DatabaseBackupRestoreTool.Tests.Fakes;
 using NUnit.Framework;
 using IOFile = System.IO.File;
+using DatabaseBackupRestoreTool.Common.Security;
 
 namespace DatabaseBackupRestoreTool.Tests.Business
 {
     [TestFixture]
     public class TestingServiceTests
     {
+        private FakeAuthorization _authorization = new FakeAuthorization();
+
         private string _root;
         private FakeWorkspaceService _workspace;
         private FakeBackupOperations _server;
@@ -51,6 +54,7 @@ namespace DatabaseBackupRestoreTool.Tests.Business
         [SetUp]
         public void SetUp()
         {
+            _authorization = new FakeAuthorization();
             _root = Path.Combine(Path.GetTempPath(), "testing-tests-" + Guid.NewGuid().ToString("N"));
             var infos = new List<ScriptFileInfo>();
             foreach (KeyValuePair<string, string> file in Files)
@@ -102,7 +106,7 @@ namespace DatabaseBackupRestoreTool.Tests.Business
                 Production = new ProductionAssessment()
             });
             _service = new TestingService(_connection, _workspace, new LocalScriptStore(), new SqlScriptAnalyzer(), _executor, _inspector, _server, _restores, _history, _appDatabase,
-                new ProductionDetector(new AppSettings { ProductionNamePatterns = new[] { "prod", "prd", "live", "production" } }), _session, _audit, new FakeCurrentUser(),
+                new ProductionDetector(new AppSettings { ProductionNamePatterns = new[] { "prod", "prd", "live", "production" } }), _session, _audit, new FakeCurrentUser(), _authorization,
                 new SystemClock(), new NullLogger(), new AppSettings());
         }
 
@@ -417,6 +421,24 @@ namespace DatabaseBackupRestoreTool.Tests.Business
         }
 
         [Test]
+        public void The_last_run_is_kept_for_the_reports_but_refused_runs_are_not()
+        {
+            Assert.That(_service.LastResult, Is.Null);
+            TestRunRequest request = Scripts("tests/02_delete_test.sql");
+            request.Isolation = TestIsolationMode.Commit;
+
+            TestRunResult refused = Run(Prepare(request));
+            Assert.That(refused.Message, Does.StartWith("Not confirmed"));
+            Assert.That(_service.LastResult, Is.Null, "a refused run is not a run");
+
+            TestRunResult result = Run(Prepare(Scripts("tests/01_candidate_tests.sql")));
+
+            Assert.That(_service.LastResult, Is.SameAs(result));
+            Assert.That(result.Plan, Is.Not.Null);
+            Assert.That(result.ExecutedBy, Is.EqualTo(@"CONTOSO\tester"));
+        }
+
+        [Test]
         public void A_plan_runs_only_once()
         {
             TestPlan plan = Prepare(Scripts("tests/02_delete_test.sql"));
@@ -563,5 +585,31 @@ namespace DatabaseBackupRestoreTool.Tests.Business
             Assert.That(_service.ListRunsAsync(null, CancellationToken.None).GetAwaiter().GetResult().Succeeded, Is.False);
             Assert.That(Run(Prepare(Scripts("tests/02_delete_test.sql"))).HistoryError, Does.Contain("not configured"));
         }
+
+        [Test]
+        public void Viewer_cannot_run_tests()
+        {
+            _authorization.Role = AppRole.Viewer;
+
+            OperationResult<TestPlan> plan = _service.PrepareAsync(Scripts("tests/01_candidate_tests.sql"), CancellationToken.None).GetAwaiter().GetResult();
+
+            Assert.That(plan.Succeeded, Is.False);
+            Assert.That(plan.Message, Does.Contain("Viewer"));
+        }
+
+        [Test]
+        public void Developer_cannot_test_against_production_and_the_policy_can_forbid_it_for_everyone()
+        {
+            _authorization.Role = AppRole.Developer;
+            OperationResult<TestPlan> developer = _service.PrepareAsync(new TestRunRequest { DatabaseName = "SalesProd", Mode = ExecutionRunMode.RunAll }, CancellationToken.None).GetAwaiter().GetResult();
+            Assert.That(developer.Succeeded, Is.False);
+            Assert.That(developer.Message, Does.Contain("DBA"));
+
+            _authorization.Role = AppRole.Administrator;
+            _authorization.CurrentPolicy = new SecurityPolicy { AllowProductionTesting = false };
+            OperationResult<TestPlan> forbidden = _service.PrepareAsync(new TestRunRequest { DatabaseName = "SalesProd", Mode = ExecutionRunMode.RunAll }, CancellationToken.None).GetAwaiter().GetResult();
+            Assert.That(forbidden.Succeeded, Is.False);
+        }
+
     }
 }

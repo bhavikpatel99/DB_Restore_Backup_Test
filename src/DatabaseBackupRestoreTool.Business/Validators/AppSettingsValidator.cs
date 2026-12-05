@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using DatabaseBackupRestoreTool.Common.Configuration;
 using DatabaseBackupRestoreTool.Common.Constants;
+using DatabaseBackupRestoreTool.Common.Security;
 
 namespace DatabaseBackupRestoreTool.Business.Validators
 {
@@ -42,7 +43,17 @@ namespace DatabaseBackupRestoreTool.Business.Validators
                 result.AddWarning(ConfigKeys.ProductionNamePatterns + " is empty: databases will not be recognised as production by name.");
             }
 
-            ValidateAppDatabaseConnectionString(result, settings.AppDatabaseConnectionString);
+            AppRole offlineRole;
+            if (!AppRoleNames.TryParse(settings.OfflineRole, out offlineRole))
+            {
+                result.AddError(ConfigKeys.OfflineRole + " must be Viewer, Developer, DBA or Administrator.");
+            }
+            else if (offlineRole > AppRole.Developer)
+            {
+                result.AddWarning(ConfigKeys.OfflineRole + " is " + settings.OfflineRole + ": without the application database the tool uses Developer at most.");
+            }
+
+            ValidateAppDatabaseConnectionString(result, settings.AppDatabaseConnectionString, settings.AppDatabaseConnectionStringProtected);
             return result;
         }
 
@@ -92,7 +103,7 @@ namespace DatabaseBackupRestoreTool.Business.Validators
             }
         }
 
-        private static void ValidateAppDatabaseConnectionString(ValidationResult result, string connectionString)
+        private static void ValidateAppDatabaseConnectionString(ValidationResult result, string connectionString, bool sectionProtected)
         {
             if (string.IsNullOrWhiteSpace(connectionString))
             {
@@ -112,7 +123,7 @@ namespace DatabaseBackupRestoreTool.Business.Validators
                 return;
             }
 
-            if (builder.ContainsKey("Password") || builder.ContainsKey("Pwd"))
+            if (!sectionProtected && ConnectionStringInspector.Inspect(connectionString).HasPassword)
             {
                 result.AddWarning("The '" + AppConstants.AppDatabaseConnectionStringName + "' connection string contains a password in plain text. Prefer Integrated Security, or encrypt the <connectionStrings> section (see docs/Installation-and-Configuration.md).");
             }

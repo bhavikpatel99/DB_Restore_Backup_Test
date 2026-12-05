@@ -11,7 +11,9 @@ using DatabaseBackupRestoreTool.Business.Services;
 using DatabaseBackupRestoreTool.Common.Helpers;
 using DatabaseBackupRestoreTool.Common.Logging;
 using DatabaseBackupRestoreTool.Common.Models;
+using DatabaseBackupRestoreTool.Common.Security;
 using DatabaseBackupRestoreTool.UI.Controls;
+using DatabaseBackupRestoreTool.UI.Infrastructure;
 using DatabaseBackupRestoreTool.UI.Models;
 using DatabaseBackupRestoreTool.UI.Navigation;
 using DatabaseBackupRestoreTool.UI.Services;
@@ -45,13 +47,16 @@ namespace DatabaseBackupRestoreTool.UI.Forms
         private int _checkVersion;
         private CancellationTokenSource _operation;
 
+        private readonly RoleGate _gate;
+
         public DatabaseBackupForm(
             IBackupService backup,
             IActiveConnectionContext activeConnection,
             INavigationService navigation,
             IDialogService dialogs,
             IStatusService status,
-            IAppLogger logger)
+            IAppLogger logger,
+            IAuthorizationService authorization)
         {
             _backup = backup;
             _activeConnection = activeConnection;
@@ -60,7 +65,10 @@ namespace DatabaseBackupRestoreTool.UI.Forms
             _status = status;
             _logger = logger.ForContext<DatabaseBackupForm>();
 
+            _gate = new RoleGate(authorization, this, UpdateButtons);
             InitializeComponent();
+            _gate.ToolTip = toolTip;
+            Disposed += (sender, e) => _gate.Dispose();
             ApplyTheme();
             ShowNotConnected();
 
@@ -851,7 +859,7 @@ namespace DatabaseBackupRestoreTool.UI.Forms
             bool inputs = ready && !_isRunning;
             BackupTypeOption option = _target == null ? null : _target.Option(SelectedType());
             bool checkedOk = _assessment != null && _assessment.CanStart && _assessmentKey == Key(BuildRequest());
-            btnStart.Enabled = inputs && !_isBusy && option != null && option.Available && checkedOk;
+            _gate.Apply(btnStart, AppPermission.CreateBackup, inputs && !_isBusy && option != null && option.Available && checkedOk);
             btnCancel.Enabled = _isRunning;
             btnRefresh.Enabled = !_isBusy;
             cboDatabase.Enabled = txtFolder.Enabled = txtFileName.Enabled = btnNewName.Enabled = btnDefaultFolder.Enabled = inputs && !_isBusy;

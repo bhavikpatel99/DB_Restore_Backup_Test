@@ -223,9 +223,39 @@ namespace DatabaseBackupRestoreTool.Tests.Fakes
             return Task.FromResult(0);
         }
 
+        /// <summary>Sessions returned by <see cref="GetSessionAsync"/>.</summary>
+        public Dictionary<Guid, ExecutionSessionDetail> Details { get; } = new Dictionary<Guid, ExecutionSessionDetail>();
+
+        public bool FailSearch { get; set; }
+        public List<HistorySearchCriteria> Searches { get; } = new List<HistorySearchCriteria>();
+        public HistoryFilterValues FilterValues { get; set; } = new HistoryFilterValues();
+
         public Task<ExecutionSessionDetail> GetSessionAsync(Guid executionSessionId, CancellationToken cancellationToken)
         {
-            return Task.FromResult<ExecutionSessionDetail>(null);
+            ExecutionSessionDetail detail;
+            return Task.FromResult(Details.TryGetValue(executionSessionId, out detail) ? detail : null);
+        }
+
+        /// <summary>Filters <see cref="Details"/> by server, database and status, newest first.</summary>
+        public Task<IReadOnlyList<ExecutionSessionRecord>> SearchSessionsAsync(HistorySearchCriteria criteria, CancellationToken cancellationToken)
+        {
+            if (FailSearch)
+            {
+                throw new InvalidOperationException("Could not find stored procedure 'dbo.usp_ExecutionSession_Search'.");
+            }
+
+            Searches.Add(criteria);
+            IReadOnlyList<ExecutionSessionRecord> found = Details.Values.Select(d => d.Session)
+                .Where(s => criteria.ServerName == null || s.ServerName == criteria.ServerName)
+                .Where(s => criteria.DatabaseName == null || s.DatabaseName == criteria.DatabaseName)
+                .Where(s => !criteria.OverallStatus.HasValue || s.OverallStatus == criteria.OverallStatus.Value)
+                .OrderByDescending(s => s.StartedUtc).Take(criteria.Top).ToList();
+            return Task.FromResult(found);
+        }
+
+        public Task<HistoryFilterValues> GetFilterValuesAsync(CancellationToken cancellationToken)
+        {
+            return Task.FromResult(FilterValues);
         }
 
         public Task<IReadOnlyList<PreviousScriptExecution>> FindPreviousExecutionsAsync(string serverName, string databaseName, IEnumerable<string> fileSha256, CancellationToken cancellationToken)

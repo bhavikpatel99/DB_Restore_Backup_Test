@@ -9,7 +9,7 @@ namespace DatabaseBackupRestoreTool.UI.Navigation
     public static class ModuleCatalog
     {
         /// <summary>Phase delivered by this build; modules from later phases show a placeholder page.</summary>
-        public const int CurrentPhase = 8;
+        public const int CurrentPhase = 10;
 
         public static readonly IReadOnlyList<ModuleDescriptor> All = new[]
         {
@@ -107,13 +107,13 @@ namespace DatabaseBackupRestoreTool.UI.Navigation
                 }),
 
             new ModuleDescriptor(AppModule.Settings, "SYSTEM", "Settings",
-                "Folders, timeouts, logging, production protection and roles.",
+                "Roles, production protection policy, audit log, security check and configuration.",
                 Glyphs.Settings, 10, "Phase 10", "SettingsForm", new[]
                 {
-                    "Local folders, command and connection timeouts",
-                    "Log level and retention",
-                    "Production name patterns and execution restrictions",
-                    "Role-based access configuration"
+                    "Role-based access: Viewer, Developer, DBA, Administrator",
+                    "Production protection policy and backup requirement",
+                    "Audit log search and retention",
+                    "Security self-check and configuration overview"
                 })
         };
 

@@ -10,6 +10,7 @@
   <ItemGroup>
     <Reference Include="System.Configuration" />
     <Reference Include="System.Security" />
+    <Reference Include="System.IO.Compression" />
   </ItemGroup>
 
   <ItemGroup>

@@ -43,6 +43,7 @@ namespace DatabaseBackupRestoreTool.Business.Services
         private readonly IAppSessionContext _session;
         private readonly IAuditService _audit;
         private readonly ICurrentUserService _currentUser;
+        private readonly IAuthorizationService _authorization;
         private readonly IClock _clock;
         private readonly IAppLogger _logger;
         private readonly AppSettings _settings;
@@ -50,6 +51,7 @@ namespace DatabaseBackupRestoreTool.Business.Services
         private readonly List<string> _localScripts = new List<string>();
         private readonly HashSet<TestPlan> _usedPlans = new HashSet<TestPlan>();
         private int _running;
+        private TestRunResult _lastResult;
 
         public TestingService(
             IActiveConnectionContext activeConnection,
@@ -66,6 +68,7 @@ namespace DatabaseBackupRestoreTool.Business.Services
             IAppSessionContext session,
             IAuditService audit,
             ICurrentUserService currentUser,
+            IAuthorizationService authorization,
             IClock clock,
             IAppLogger logger,
             AppSettings settings,
@@ -85,6 +88,7 @@ namespace DatabaseBackupRestoreTool.Business.Services
             _session = Guard.NotNull(session, nameof(session));
             _audit = Guard.NotNull(audit, nameof(audit));
             _currentUser = Guard.NotNull(currentUser, nameof(currentUser));
+            _authorization = Guard.NotNull(authorization, nameof(authorization));
             _clock = Guard.NotNull(clock, nameof(clock));
             _logger = Guard.NotNull(logger, nameof(logger)).ForContext<TestingService>();
             _settings = Guard.NotNull(settings, nameof(settings));
@@ -94,6 +98,8 @@ namespace DatabaseBackupRestoreTool.Business.Services
         public event EventHandler RunningChanged;
 
         public bool IsRunning => Volatile.Read(ref _running) == 1;
+
+        public TestRunResult LastResult => Volatile.Read(ref _lastResult);
 
         // ------------------------------------------------------------------ target
 
@@ -382,6 +388,12 @@ namespace DatabaseBackupRestoreTool.Business.Services
                 return OperationResult<TestPlan>.Failure(database.Name + " is " + (database.State ?? "not online").ToLowerInvariant() + ". Tests need an online database.");
             }
 
+            string refusal = await AuthorizeAsync(database.IsProduction, database.Name, cancellationToken).ConfigureAwait(false);
+            if (refusal != null)
+            {
+                return OperationResult<TestPlan>.Failure(refusal);
+            }
+
             if (database.IsProduction && request.Isolation == TestIsolationMode.Commit)
             {
                 return OperationResult<TestPlan>.Failure(database.Name + " is a production database: tests against it always roll back their changes. Choose \"Roll back all changes\".");
@@ -607,6 +619,18 @@ namespace DatabaseBackupRestoreTool.Business.Services
 
         // ------------------------------------------------------------------ run
 
+        /// <summary>RunTests; a production database also needs DBA and the policy. Null when allowed.</summary>
+        private async Task<string> AuthorizeAsync(bool production, string databaseName, CancellationToken cancellationToken)
+        {
+            string refusal = await _authorization.AuthorizeAsync(AppPermission.RunTests, databaseName, cancellationToken).ConfigureAwait(false);
+            if (refusal == null && production)
+            {
+                refusal = await _authorization.AuthorizeProductionAsync(ProductionOperation.Testing, databaseName, cancellationToken).ConfigureAwait(false);
+            }
+
+            return refusal;
+        }
+
         public async Task<TestRunResult> RunAsync(TestPlan plan, TestConfirmation confirmation, IProgress<TestProgress> progress, CancellationToken cancellationToken)
         {
             Guard.NotNull(plan, nameof(plan));
@@ -619,6 +643,12 @@ namespace DatabaseBackupRestoreTool.Business.Services
             if (plan.IsProduction && plan.Isolation != TestIsolationMode.RollBack)
             {
                 return run.Refuse("Tests against a production database always roll back their changes.");
+            }
+
+            string refusal = await AuthorizeAsync(plan.IsProduction, plan.DatabaseName, cancellationToken).ConfigureAwait(false);
+            if (refusal != null)
+            {
+                return run.Refuse(refusal);
             }
 
             if (plan.RequiresCommitConfirmation && (confirmation == null || !confirmation.ConfirmCommit))
@@ -1332,6 +1362,7 @@ namespace DatabaseBackupRestoreTool.Business.Services
             _logger.Information("Test run {TestRun} on {Server}/{Database}: {Status}, {Passed} passed, {Failed} failed, {Warnings} warnings, {Skipped} skipped",
                 result.TestRunId, result.ServerName, result.DatabaseName, result.Status, result.Passed, result.Failed, result.Warnings, result.Skipped);
             _session.Update(s => s.LastTestRunStatus = result.Status);
+            Volatile.Write(ref _lastResult, result);
             return result;
         }
 
@@ -1488,9 +1519,13 @@ namespace DatabaseBackupRestoreTool.Business.Services
                 Result = new TestRunResult
                 {
                     TestRunId = Guid.NewGuid(),
+                    Plan = plan,
                     ServerName = plan.ServerName,
                     DatabaseName = plan.DatabaseName,
-                    StartedUtc = owner._clock.UtcNow
+                    StartedUtc = owner._clock.UtcNow,
+                    ExecutedBy = owner._currentUser.UserName,
+                    MachineName = owner._currentUser.MachineName,
+                    AppVersion = owner._appVersion
                 };
             }
 
@@ -1610,7 +1645,7 @@ namespace DatabaseBackupRestoreTool.Business.Services
                 List<TestCaseOutcome> pending = _outcomes.Skip(_saved).ToList();
                 try
                 {
-                    await _owner._history.SaveResultsAsync(Result.TestRunId, pending.Select(ToRecord), CancellationToken.None).ConfigureAwait(false);
+                    await _owner._history.SaveResultsAsync(Result.TestRunId, pending.Select(ToTestCaseRecord), CancellationToken.None).ConfigureAwait(false);
                     _saved += pending.Count;
                 }
                 catch (Exception ex)
@@ -1639,28 +1674,29 @@ namespace DatabaseBackupRestoreTool.Business.Services
                     _owner._logger.Warning(ex, "Completing the test run failed");
                 }
             }
+        }
 
-            private static TestCaseRecord ToRecord(TestCaseOutcome outcome)
+        /// <summary>The history record of a test result (also used for reports of a run that was not saved).</summary>
+        internal static TestCaseRecord ToTestCaseRecord(TestCaseOutcome outcome)
+        {
+            return new TestCaseRecord
             {
-                return new TestCaseRecord
-                {
-                    Sequence = outcome.Sequence,
-                    Category = outcome.Category,
-                    TestName = outcome.Name,
-                    ObjectName = outcome.ObjectName,
-                    ScriptPath = outcome.ScriptPath,
-                    FileSha256 = outcome.FileSha256,
-                    Status = outcome.Status,
-                    Expected = outcome.Expected,
-                    Actual = outcome.Actual,
-                    StartedUtc = outcome.StartedUtc,
-                    DurationMs = outcome.Duration == TimeSpan.Zero ? (long?)null : (long)outcome.Duration.TotalMilliseconds,
-                    ErrorNumber = outcome.Error == null || outcome.Error.Number == 0 ? (int?)null : outcome.Error.Number,
-                    ErrorLine = outcome.ErrorLine,
-                    ErrorMessage = outcome.Error == null ? null : outcome.Error.Message,
-                    Details = outcome.Details
-                };
-            }
+                Sequence = outcome.Sequence,
+                Category = outcome.Category,
+                TestName = outcome.Name,
+                ObjectName = outcome.ObjectName,
+                ScriptPath = outcome.ScriptPath,
+                FileSha256 = outcome.FileSha256,
+                Status = outcome.Status,
+                Expected = outcome.Expected,
+                Actual = outcome.Actual,
+                StartedUtc = outcome.StartedUtc,
+                DurationMs = outcome.Duration == TimeSpan.Zero ? (long?)null : (long)outcome.Duration.TotalMilliseconds,
+                ErrorNumber = outcome.Error == null || outcome.Error.Number == 0 ? (int?)null : outcome.Error.Number,
+                ErrorLine = outcome.ErrorLine,
+                ErrorMessage = outcome.Error == null ? null : outcome.Error.Message,
+                Details = outcome.Details
+            };
         }
     }
 }

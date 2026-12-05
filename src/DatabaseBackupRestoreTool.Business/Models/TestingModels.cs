@@ -314,6 +314,13 @@ namespace DatabaseBackupRestoreTool.Business.Models
         public string HistoryError { get; set; }
         public IReadOnlyList<string> Log { get; set; } = new string[0];
 
+        /// <summary>The plan that was run.</summary>
+        public TestPlan Plan { get; set; }
+
+        public string ExecutedBy { get; set; }
+        public string MachineName { get; set; }
+        public string AppVersion { get; set; }
+
         public int Passed => Results.Count(r => r.Status == TestStatus.Passed);
         public int Failed => Results.Count(r => r.Status == TestStatus.Failed);
         public int Warnings => Results.Count(r => r.Status == TestStatus.Warning);

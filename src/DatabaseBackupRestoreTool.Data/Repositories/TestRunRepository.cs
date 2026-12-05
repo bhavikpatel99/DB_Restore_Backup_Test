@@ -28,6 +28,9 @@ namespace DatabaseBackupRestoreTool.Data.Repositories
 
         /// <summary>A run with its results, or null.</summary>
         Task<TestRunDetail> GetAsync(Guid testRunId, CancellationToken cancellationToken);
+
+        /// <summary>Runs matching the criteria, newest first (schema version 8).</summary>
+        Task<IReadOnlyList<TestRunRecord>> SearchAsync(HistorySearchCriteria criteria, CancellationToken cancellationToken);
     }
 
     public sealed class TestRunRepository : ITestRunRepository
@@ -131,6 +134,25 @@ namespace DatabaseBackupRestoreTool.Data.Repositories
                 command.AddInput("@ServerName", SqlDbType.NVarChar, Truncate(serverName, 256), 256);
                 command.AddInput("@DatabaseName", SqlDbType.NVarChar, Truncate(databaseName, 128), 128);
                 command.AddInput("@Top", SqlDbType.Int, top);
+                using (SqlDataReader reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false))
+                {
+                    while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+                    {
+                        runs.Add(ReadRun(reader));
+                    }
+                }
+            }
+
+            return runs;
+        }
+
+        public async Task<IReadOnlyList<TestRunRecord>> SearchAsync(HistorySearchCriteria criteria, CancellationToken cancellationToken)
+        {
+            var runs = new List<TestRunRecord>();
+            using (SqlConnection connection = await _connectionFactory.OpenConnectionAsync(cancellationToken).ConfigureAwait(false))
+            using (SqlCommand command = connection.CreateStoredProcedureCommand("dbo.usp_TestRun_Search"))
+            {
+                ExecutionHistoryRepository.AddSearchParameters(command, criteria ?? new HistorySearchCriteria());
                 using (SqlDataReader reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false))
                 {
                     while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
