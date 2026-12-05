@@ -10,8 +10,10 @@ A Windows Forms desktop application (C#, .NET Framework 4.8) for developers and 
 6. restore backups, preferably to a separate test database
 7. test database objects
 8. produce execution reports (PDF, Excel, CSV, TXT)
+9. import Excel, CSV, JSON, XML and SQL INSERT files into a table
+10. export data, write and run queries, browse and compare databases, manage database objects (planned, Phases 11–15)
 
-> **Status: complete. All 10 phases are delivered.**
+> **Status: the plan was extended to 16 phases. Phases 1–10 are delivered; Phase 10 (Data Import) is the latest.**
 > - Phase 1: architecture, infrastructure, dashboard.
 > - Phase 2: SQL Server connections. Test Connection, Make Connection, saved profiles with
 >   DPAPI-protected passwords, switching between profiles, production detection.
@@ -35,10 +37,18 @@ A Windows Forms desktop application (C#, .NET Framework 4.8) for developers and 
 > - Phase 9: execution history and reports. Search earlier script executions and test runs, view a report with the
 >   session details, every script or test with its timing, status, SQL error, batch and rows affected, and the
 >   detailed log, and export it to PDF, Excel, CSV or TXT (or the log alone to TXT).
-> - Phase 10: security and error handling. Roles (Viewer, Developer, DBA, Administrator) for Windows accounts and
->   groups, enforced by every service and shown on every page; a security policy for production databases; audit log
->   search and purge; a security check of the installation; DPAPI protection of the configuration file
->   (`/protect-config`); an error dialog with error IDs and masked details; full application test plan.
+> - Security baseline (delivered as "Phase 10" before the plan was extended; Phase 16 completes it): roles (Viewer,
+>   Developer, DBA, Administrator) for Windows accounts and groups, enforced by every service and shown on every page;
+>   a security policy for production databases; audit log search and purge; a security check of the installation;
+>   DPAPI protection of the configuration file (`/protect-config`); an error dialog with error IDs and masked details.
+> - Phase 10: data import. Excel (.xlsx/.xls), CSV, JSON, XML and SQL INSERT files (parsed, never executed) into a
+>   table: 100-row preview, automatic and manual column mapping, key columns, identity and default handling, a full
+>   validation of every row before anything is changed, Insert Only / Update Existing / Upsert / Replace Data (typed
+>   confirmation), SqlBulkCopy in batches with one transaction or a transaction per batch, rollback, a backup before
+>   production imports, validation and import reports, and import history. Values from the file never reach logs,
+>   the audit trail or the history.
+> - Planned: Phase 11 Data Export, 12 SQL Query Editor, 13 Database Explorer, 14 Schema Comparison,
+>   15 Database Object Manager, 16 security, performance and complete application testing.
 
 ## Quick start
 
@@ -75,4 +85,6 @@ A Windows Forms desktop application (C#, .NET Framework 4.8) for developers and 
 - [Phase 7 delivery notes](docs/Phase-7-Delivery.md): database restore
 - [Phase 8 delivery notes](docs/Phase-8-Delivery.md): SQL script testing
 - [Phase 9 delivery notes](docs/Phase-9-Delivery.md): execution logs, history and reports
-- [Phase 10 delivery notes](docs/Phase-10-Delivery.md): security, error handling and the complete application test plan
+- [Security baseline delivery notes](docs/Phase-10-Delivery.md): security, error handling and the application test plan
+  (delivered as "Phase 10" before the plan was extended to 16 phases)
+- [Phase 10 delivery notes: Data Import](docs/Phase-10-Data-Import-Delivery.md)

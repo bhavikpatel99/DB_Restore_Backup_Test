@@ -123,5 +123,11 @@ namespace DatabaseBackupRestoreTool.UI.Theme
         public const string CheckMark = "";
         public const string Shield = "";
         public const string Lock = "";
+        public const string TreeFolder = "";
+        public const string Edit = "";
+        public const string Import = "";
+        public const string Export = "";
+        public const string Sync = "";
+        public const string Manage = "";
     }
 }

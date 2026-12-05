@@ -113,7 +113,10 @@ namespace DatabaseBackupRestoreTool.Business.Models
         /// <summary>A restore that replaces an existing production database.</summary>
         ReplaceDatabase,
 
-        Testing
+        Testing,
+
+        /// <summary>Importing data into a table of a production database (follows the script-execution policy).</summary>
+        DataImport
     }
 
     /// <summary>Keys of the security policy in dbo.AppSetting.</summary>

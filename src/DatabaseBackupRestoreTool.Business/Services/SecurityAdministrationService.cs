@@ -424,13 +424,13 @@ namespace DatabaseBackupRestoreTool.Business.Services
             if (policy.AllowProductionScriptExecution && !policy.RequireBackupBeforeProductionExecution)
             {
                 results.Add(new SecurityCheckResult("Production execution", SecurityCheckStatus.Warning,
-                    "Scripts may run on production without a backup first. Turn on \"Require a backup before execution on production\"."));
+                    "Scripts and data imports may change production databases without a backup first. Turn on \"Require a backup before execution on production\"."));
             }
             else
             {
                 results.Add(new SecurityCheckResult("Production execution", SecurityCheckStatus.Pass, policy.AllowProductionScriptExecution
-                    ? "DBAs may run scripts on production; a verified backup is always taken first."
-                    : "Scripts never run on production databases."));
+                    ? "DBAs may run scripts and data imports on production; a verified backup is always taken first."
+                    : "Scripts and data imports never change production databases."));
             }
 
             results.Add(new SecurityCheckResult("Production restore", policy.AllowRestoreOverProduction ? SecurityCheckStatus.Information : SecurityCheckStatus.Pass,
@@ -551,7 +551,7 @@ namespace DatabaseBackupRestoreTool.Business.Services
 
                 if (sql.Number == ProcedureNotFound)
                 {
-                    return what + ": the application database schema is older than version " + AppConstants.ExpectedAppDatabaseSchemaVersion + ". Deploy 009_Phase10_Security.sql.";
+                    return what + ": the application database schema is older than version 9. Deploy 009_Phase10_Security.sql and the scripts after it.";
                 }
 
                 if (sql.Number >= 50000)

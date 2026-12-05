@@ -27,7 +27,7 @@ namespace DatabaseBackupRestoreTool.UI.Controls
             ForeColor = AppTheme.SidebarText;
             Font = AppTheme.BaseFont;
             Cursor = Cursors.Hand;
-            Height = UiScale.Px(40);
+            Height = UiScale.Px(36);
             TextAlign = ContentAlignment.MiddleLeft;
             UseVisualStyleBackColor = false;
         }

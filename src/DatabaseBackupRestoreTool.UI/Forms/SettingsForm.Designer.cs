@@ -455,7 +455,7 @@ namespace DatabaseBackupRestoreTool.UI.Forms
             this.chkAllowProductionExecution.Margin = new System.Windows.Forms.Padding(0, 4, 0, 0);
             this.chkAllowProductionExecution.Name = "chkAllowProductionExecution";
             this.chkAllowProductionExecution.TabIndex = 3;
-            this.chkAllowProductionExecution.Text = "Allow script &execution on production databases (DBA and Administrator only)";
+            this.chkAllowProductionExecution.Text = "Allow script &execution and data imports on production databases (DBA and Administrator only)";
             this.chkAllowProductionExecution.UseVisualStyleBackColor = true;
             this.chkAllowProductionExecution.CheckedChanged += new System.EventHandler(this.Policy_Changed);
             //

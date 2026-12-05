@@ -141,6 +141,7 @@ namespace DatabaseBackupRestoreTool.Business.Services
                 switch (operation)
                 {
                     case ProductionOperation.ScriptExecution:
+                    case ProductionOperation.DataImport:
                         allowed = policy.AllowProductionScriptExecution;
                         break;
                     case ProductionOperation.ReplaceDatabase:
@@ -334,6 +335,8 @@ namespace DatabaseBackupRestoreTool.Business.Services
                     return "a restore";
                 case ProductionOperation.ReplaceDatabase:
                     return "replacing the database with a restore";
+                case ProductionOperation.DataImport:
+                    return "a data import";
                 default:
                     return "testing";
             }

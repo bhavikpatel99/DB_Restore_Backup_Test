@@ -33,10 +33,13 @@ namespace DatabaseBackupRestoreTool.Common.Security
         /// <summary>Taking backups (non-production databases).</summary>
         CreateBackup,
 
+        /// <summary>Importing data into tables (non-production databases).</summary>
+        ImportData,
+
         /// <summary>Restoring backups.</summary>
         RestoreDatabase,
 
-        /// <summary>Any execution, backup, restore or test on a production database.</summary>
+        /// <summary>Any execution, import, backup, restore or test on a production database.</summary>
         ProductionOperations,
 
         /// <summary>Reading the audit log.</summary>
@@ -63,6 +66,7 @@ namespace DatabaseBackupRestoreTool.Common.Security
             { AppPermission.ExecuteScripts, AppRole.Developer },
             { AppPermission.RunTests, AppRole.Developer },
             { AppPermission.CreateBackup, AppRole.Developer },
+            { AppPermission.ImportData, AppRole.Developer },
             { AppPermission.RestoreDatabase, AppRole.Dba },
             { AppPermission.ProductionOperations, AppRole.Dba },
             { AppPermission.ViewAuditLog, AppRole.Dba },
@@ -113,6 +117,8 @@ namespace DatabaseBackupRestoreTool.Common.Security
                     return "run tests";
                 case AppPermission.CreateBackup:
                     return "back up databases";
+                case AppPermission.ImportData:
+                    return "import data into tables";
                 case AppPermission.RestoreDatabase:
                     return "restore databases";
                 case AppPermission.ProductionOperations:

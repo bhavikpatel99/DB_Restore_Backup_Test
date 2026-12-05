@@ -13,11 +13,11 @@ namespace DatabaseBackupRestoreTool.UI.Navigation
 
         public static readonly IReadOnlyList<ModuleDescriptor> All = new[]
         {
-            new ModuleDescriptor(AppModule.Dashboard, "OVERVIEW", "Dashboard",
+            new ModuleDescriptor(AppModule.Dashboard, "WORKSPACE", "Dashboard",
                 "Workflow progress, connection status and recent activity.",
                 Glyphs.Home, 1, "Phase 1", "DashboardForm", new string[0]),
 
-            new ModuleDescriptor(AppModule.DatabaseConnections, "WORKFLOW", "Database Connections",
+            new ModuleDescriptor(AppModule.DatabaseConnections, "WORKSPACE", "Database Connections",
                 "Configure, test and save SQL Server connection profiles.",
                 Glyphs.Link, 2, "Phase 2", "DatabaseConnectionForm", new[]
                 {
@@ -29,7 +29,18 @@ namespace DatabaseBackupRestoreTool.UI.Navigation
                     "Passwords encrypted with Windows DPAPI - never stored in plain text"
                 }),
 
-            new ModuleDescriptor(AppModule.RepositoryManagement, "WORKFLOW", "Repository Management",
+            new ModuleDescriptor(AppModule.DatabaseExplorer, "WORKSPACE", "Database Explorer",
+                "Browse the structure and data of the connected server's databases.",
+                Glyphs.TreeFolder, 13, "Phase 13", "DatabaseExplorerForm", new[]
+                {
+                    "Tree view: server, databases, tables, views, procedures, functions, triggers, schemas",
+                    "Table tabs: data, columns, keys, indexes, constraints, dependencies, properties",
+                    "Paged data with search, filter, sort, copy and export of selected records",
+                    "Explicit edit mode with validation and parameterized INSERT / UPDATE / DELETE",
+                    "Confirmation before bulk changes"
+                }),
+
+            new ModuleDescriptor(AppModule.RepositoryManagement, "SCRIPTS", "Repository Management",
                 "Connect to GitHub and choose the repository, branch and script folder.",
                 Glyphs.Library, 3, "Phase 3", "RepositoryManagementForm", new[]
                 {
@@ -41,7 +52,7 @@ namespace DatabaseBackupRestoreTool.UI.Navigation
                     "Access tokens encrypted with Windows DPAPI"
                 }),
 
-            new ModuleDescriptor(AppModule.SqlScripts, "WORKFLOW", "SQL Scripts",
+            new ModuleDescriptor(AppModule.SqlScripts, "SCRIPTS", "SQL Scripts",
                 "Download, review, select and execute SQL scripts.",
                 Glyphs.Code, 4, "Phases 4 and 5", "SqlScriptExecutionForm", new[]
                 {
@@ -54,7 +65,38 @@ namespace DatabaseBackupRestoreTool.UI.Navigation
                     "Stop on First Failure / Continue on Failure"
                 }),
 
-            new ModuleDescriptor(AppModule.DatabaseBackup, "DATABASE", "Database Backup",
+            new ModuleDescriptor(AppModule.SqlQueryEditor, "SCRIPTS", "SQL Query Editor",
+                "Write and run queries against the connected database.",
+                Glyphs.Edit, 12, "Phase 12", "SqlQueryEditorForm", new[]
+                {
+                    "Syntax highlighting, line numbers, formatting, find and replace, completion",
+                    "Multiple query tabs, query history, open and save .sql files",
+                    "Execute, Execute Selected, Execute Current Batch, Execute All, Cancel",
+                    "Multiple result sets with status, duration, rows and SQL errors",
+                    "Read-only mode, confirmation of destructive statements, configurable timeout"
+                }),
+
+            new ModuleDescriptor(AppModule.DataImport, "DATA", "Data Import",
+                "Import Excel, CSV, JSON, XML or SQL INSERT files into a table.",
+                Glyphs.Import, 10, "Phase 10", "DataImportForm", new[]
+                {
+                    "Excel (.xlsx, .xls), CSV, JSON, XML and SQL INSERT scripts",
+                    "Preview, automatic and manual column mapping, validation report",
+                    "Insert Only, Update Existing, Insert or Update, Replace Data",
+                    "SqlBulkCopy in batches, transactions and rollback, import history"
+                }),
+
+            new ModuleDescriptor(AppModule.DataExport, "DATA", "Data Export",
+                "Export tables to Excel, CSV, JSON, XML or SQL INSERT scripts.",
+                Glyphs.Export, 11, "Phase 11", "DataExportForm", new[]
+                {
+                    "One or several tables, selected columns, filters and sorting",
+                    "Excel (.xlsx), CSV, JSON, XML and SQL INSERT scripts",
+                    "Structure and data, structure only or data only",
+                    "Streaming for large tables, progress and a completion report"
+                }),
+
+            new ModuleDescriptor(AppModule.DatabaseBackup, "DATA", "Database Backup",
                 "Create and verify Full, Differential and Transaction Log backups.",
                 Glyphs.Save, 6, "Phase 6", "DatabaseBackupForm", new[]
                 {
@@ -65,7 +107,7 @@ namespace DatabaseBackupRestoreTool.UI.Navigation
                     "Progress, logs, backup history and RESTORE VERIFYONLY"
                 }),
 
-            new ModuleDescriptor(AppModule.DatabaseRestore, "DATABASE", "Database Restore",
+            new ModuleDescriptor(AppModule.DatabaseRestore, "DATA", "Database Restore",
                 "Validate backups and restore them, preferably to a separate test database.",
                 Glyphs.Restore, 7, "Phase 7", "DatabaseRestoreForm", new[]
                 {
@@ -76,7 +118,27 @@ namespace DatabaseBackupRestoreTool.UI.Navigation
                     "Restore progress and post-restore verification"
                 }),
 
-            new ModuleDescriptor(AppModule.ScriptTesting, "DATABASE", "Script Testing",
+            new ModuleDescriptor(AppModule.SchemaComparison, "TOOLS", "Schema Comparison",
+                "Compare two databases and generate a synchronization script.",
+                Glyphs.Sync, 14, "Phase 14", "DatabaseSchemaComparisonForm", new[]
+                {
+                    "Two databases on one server or on two SQL Server instances",
+                    "Tables, columns, data types, keys, indexes, views, procedures, functions, triggers",
+                    "Only in source, only in target, different, identical",
+                    "Synchronization script for review; never executed automatically"
+                }),
+
+            new ModuleDescriptor(AppModule.DatabaseObjectManager, "TOOLS", "Database Object Manager",
+                "Stored procedures, views, functions and triggers.",
+                Glyphs.Manage, 15, "Phase 15", "DatabaseObjectManagerForm", new[]
+                {
+                    "List, search and view definitions",
+                    "Execute stored procedures with parameters, output parameters and return values",
+                    "Export definitions and compare them between databases",
+                    "Generate CREATE or ALTER scripts"
+                }),
+
+            new ModuleDescriptor(AppModule.ScriptTesting, "TOOLS", "Script Testing",
                 "Run test scripts and object checks against a test database.",
                 Glyphs.Diagnostic, 8, "Phase 8", "SqlScriptTestingForm", new[]
                 {
@@ -108,7 +170,7 @@ namespace DatabaseBackupRestoreTool.UI.Navigation
 
             new ModuleDescriptor(AppModule.Settings, "SYSTEM", "Settings",
                 "Roles, production protection policy, audit log, security check and configuration.",
-                Glyphs.Settings, 10, "Phase 10", "SettingsForm", new[]
+                Glyphs.Settings, 10, "the security baseline (completed in Phase 16)", "SettingsForm", new[]
                 {
                     "Role-based access: Viewer, Developer, DBA, Administrator",
                     "Production protection policy and backup requirement",
