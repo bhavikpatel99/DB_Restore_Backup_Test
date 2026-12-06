@@ -111,7 +111,10 @@ namespace DatabaseBackupRestoreTool.UI.Forms
             _logger.Information("Main window closing ({Reason})", e.CloseReason);
         }
 
-        /// <summary>Ctrl+1..Ctrl+9 / Ctrl+0 open modules in sidebar order; F5 refreshes the current page.</summary>
+        /// <summary>
+        /// Ctrl+1..Ctrl+9 and Ctrl+0 open the first ten modules in sidebar order, Ctrl+Shift+1..Ctrl+Shift+6 the others;
+        /// F5 refreshes the current page.
+        /// </summary>
         protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
         {
             if (keyData == Keys.F5)
@@ -121,10 +124,16 @@ namespace DatabaseBackupRestoreTool.UI.Forms
             }
 
             Keys key = keyData & Keys.KeyCode;
-            if ((keyData & Keys.Modifiers) == Keys.Control && key >= Keys.D0 && key <= Keys.D9)
+            Keys modifiers = keyData & Keys.Modifiers;
+            if ((modifiers == Keys.Control || modifiers == (Keys.Control | Keys.Shift)) && key >= Keys.D0 && key <= Keys.D9)
             {
                 int index = key == Keys.D0 ? 9 : (int)key - (int)Keys.D1;
-                if (index < ModuleCatalog.All.Count)
+                if (modifiers != Keys.Control)
+                {
+                    index = key == Keys.D0 ? -1 : index + 10;
+                }
+
+                if (index >= 0 && index < ModuleCatalog.All.Count)
                 {
                     _navigation.NavigateTo(ModuleCatalog.All[index].Module);
                     return true;
@@ -174,7 +183,7 @@ namespace DatabaseBackupRestoreTool.UI.Forms
                     {
                         Text = currentGroup,
                         Dock = DockStyle.Top,
-                        Height = UiScale.Px(index == 0 ? 26 : 34),
+                        Height = UiScale.Px(index == 0 ? 22 : 28),
                         Padding = new Padding(UiScale.Px(20), 0, 0, UiScale.Px(4)),
                         TextAlign = ContentAlignment.BottomLeft,
                         Font = AppTheme.SectionFont,
@@ -192,11 +201,11 @@ namespace DatabaseBackupRestoreTool.UI.Forms
                     Dock = DockStyle.Top,
                     Tag = descriptor.Module,
                     AccessibleName = descriptor.Title,
-                    ShortcutText = "Ctrl+" + (index == 10 ? 0 : index).ToString(CultureInfo.InvariantCulture),
+                    ShortcutText = index <= 10 ? "Ctrl+" + (index == 10 ? 0 : index).ToString(CultureInfo.InvariantCulture) : null,
                     TabIndex = index
                 };
                 button.Click += NavigationButton_Click;
-                string tip = descriptor.Subtitle;
+                string tip = descriptor.Subtitle + (index > 10 ? " (Ctrl+Shift+" + (index - 10).ToString(CultureInfo.InvariantCulture) + ")" : string.Empty);
                 if (descriptor.ImplementedInPhase > ModuleCatalog.CurrentPhase)
                 {
                     tip += " (available from " + descriptor.PlannedPhaseText + ")";

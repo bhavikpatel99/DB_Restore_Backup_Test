@@ -47,13 +47,14 @@ Deploy-ApplicationDatabase.cmd SQL01\INSTANCE
 
 The scripts are idempotent and safe to run again. They create or upgrade the
 `DatabaseBackupRestoreTool` database, the tables, the stored procedures and the `DbToolApplication`
-and `DbToolAdministrator` roles, and record the schema version (currently 9).
+and `DbToolAdministrator` roles, and record the schema version (currently 10).
 
 **Run the deployment with your own Windows login.** Schema version 9 makes the Windows login that deploys it the
 first **Administrator** of the tool (see *Roles and security policy* below).
 
 Alternatively, execute the numbered scripts in SSMS in order: `000_CreateDatabase.sql`,
-`001_Phase1_CoreSchema.sql`, `002_Phase2_ConnectionProfiles.sql`, `003_Phase3_RepositoryProfiles.sql`, `004_Phase5_ExecutionHistory.sql`, `005_Phase6_BackupHistory.sql`, `006_Phase7_RestoreHistory.sql`, `007_Phase8_TestRuns.sql`, `008_Phase9_Reporting.sql`, `009_Phase10_Security.sql`. When you upgrade, run the scripts
+`001_Phase1_CoreSchema.sql`, `002_Phase2_ConnectionProfiles.sql`, `003_Phase3_RepositoryProfiles.sql`, `004_Phase5_ExecutionHistory.sql`, `005_Phase6_BackupHistory.sql`, `006_Phase7_RestoreHistory.sql`, `007_Phase8_TestRuns.sql`, `008_Phase9_Reporting.sql`, `009_Phase10_Security.sql`, `010_Phase10_DataOperations.sql` (data import history, schema
+version 10). When you upgrade, run the scripts
 you haven't applied yet. Re-running all of them is also safe.
 
 ### Grant access (shared server)
@@ -226,6 +227,25 @@ written to the log file. **Copy Details** copies the masked details (no password
   never carry over to the next script.
 - With the application database configured, every run is recorded in `dbo.ExecutionSession`,
   `dbo.ScriptExecution` and `dbo.ExecutionLogEntry`. A run that cannot be recorded does not start.
+
+### Importing data (target databases)
+- Imports use the login of the active connection. It needs `SELECT`, `INSERT` (and `UPDATE` / `DELETE` for Update
+  Existing, Upsert and Replace Data) on the target table, permission to see the table's definition, and `ALTER` on the
+  table only when identity values are kept from the file (`SET IDENTITY_INSERT`). The tool adds no permissions.
+- Excel files are read with ExcelDataReader (`.xlsx` and `.xls`); Microsoft Office does not need to be installed.
+  SQL INSERT files are parsed, never executed: statements other than `INSERT ... VALUES` are ignored and listed.
+- Nothing is written before a validation has read the whole file. An import uses its own, non-pooled connection,
+  a session temp table filled with `SqlBulkCopy`, and an exclusive application lock (`sp_getapplock`, resource
+  `DatabaseBackupRestoreTool.Import:<object id>:<schema>.<table>`), so a second import into the same table, from any
+  computer, is refused until the first one ends. Replace Data deletes and inserts in one transaction.
+- Production databases follow the security policy, like scripts: only a DBA or Administrator may import, only when the
+  policy allows changes to production, with the database name typed as confirmation, and with a verified backup first
+  when the policy requires one.
+- With the application database configured, every import is recorded in `dbo.DataOperation` and
+  `dbo.DataOperationIssue` (`010_Phase10_DataOperations.sql`). Values from the file are never stored there, nor in the
+  log files or the audit log: the history holds row numbers, column names and messages, and SQL Server error text is
+  stored with its values replaced by `(value hidden)`. The on-screen validation report and its export show the
+  offending values so that the file can be corrected; store exported validation reports like the data file itself.
 
 ### GitHub access
 - Public repositories work without a token (GitHub allows 60 anonymous requests per hour).

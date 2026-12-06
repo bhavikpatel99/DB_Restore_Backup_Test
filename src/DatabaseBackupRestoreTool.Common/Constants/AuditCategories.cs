@@ -13,6 +13,7 @@ namespace DatabaseBackupRestoreTool.Common.Constants
         public const string Testing = "Testing";
         public const string Report = "Report";
         public const string Security = "Security";
+        public const string DataImport = "DataImport";
     }
 
     /// <summary>Outcome values used for audit-log entries.</summary>

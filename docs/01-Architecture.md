@@ -4,7 +4,9 @@ Database Backup, Restore & SQL Script Testing Tool: a Windows Forms desktop appl
 (C#, .NET Framework 4.8).
 
 This document covers the architecture, solution structure, NuGet packages, data design,
-UI design and workflow for **all ten phases**. Each phase then implements its part.
+UI design and workflow for **all sixteen phases** of the extended plan (Phases 10–16 were added after the first
+ten phases: data import and export, a query editor, a database explorer, schema comparison, an object manager,
+and a final security, performance and testing phase). Each phase then implements its part.
 
 ---
 
@@ -20,6 +22,8 @@ UI design and workflow for **all ten phases**. Each phase then implements its pa
 | Testing module | Object checks, procedure tests, expected vs actual results, blocked on production | Test types are declared in metadata; destructive statements are detected with ScriptDom |
 | Reporting | Session and script-level results; PDF, Excel, CSV and TXT; history and search | Stored in the application database through stored procedures; searched with `usp_ExecutionSession_Search` / `usp_TestRun_Search`. One format-independent `ReportDocument` is rendered by four writers in `Common/Reporting` with no third-party packages (PDF 1.4 with the standard fonts, SpreadsheetML `.xlsx` through `System.IO.Compression`, RFC 4180 CSV, plain text) |
 | Security | No secrets in logs; audit trail; roles; SQL-injection safety; production guard | Masking logger, append-only audit table, stored procedures only, Windows-identity roles |
+| Data import (Phase 10) | xlsx/xls, CSV, JSON, XML, SQL INSERT; preview; mapping; validation before any change; Insert Only / Update / Upsert / Replace; batches, transactions, rollback; history | Streaming readers (ExcelDataReader for Excel; SQL INSERT files parsed with ScriptDom, never executed); a converter to the exact column types; `SqlBulkCopy` into a session temp table, then set-based INSERT/UPDATE with identifiers from the catalog (`QUOTENAME` rules) and parameters; `sp_getapplock` per table; rows counted with `ROWCOUNT_BIG()` so trigger rows are not counted. File values never reach logs, audit or history; SQL error text is redacted (`DataValueRedactor`) |
+| Data export, query editor, explorer, schema comparison, object manager (Phases 11–15) | See the extended specification | All use the active connection (`IActiveConnectionContext`) and the logging, audit, role and production-protection infrastructure; no module opens its own kind of connection. Destructive statements need confirmation; generated synchronisation scripts are never run automatically |
 
 Non-functional: responsive UI (everything async), resilient to an unavailable application
 database, works at 100%–200% display scaling, structured logs, unit-testable business logic.
@@ -90,6 +94,7 @@ DatabaseBackupRestoreTool.sln
 │   │   └── Security/                  ISecretProtector, DpapiSecretProtector, ICurrentUserService
 │   ├── DatabaseBackupRestoreTool.Data/
 │   │   ├── BackupRestore/             BACKUP (Phase 6) / RESTORE (Phase 7) commands, server checks, msdb history
+│   │   ├── Import/                    file readers (CSV, Excel, JSON, XML, SQL INSERT) and the SqlBulkCopy import engine (Phase 10)
 │   │   ├── DependencyInjection/       AddDataServices()
 │   │   ├── GitHub/                    IGitRepositoryProvider, GitHub REST client, provider factory
 │   │   ├── Repositories/              application-database repositories (stored procedures)
@@ -138,7 +143,29 @@ an execution is running.
 | Database Restore | `DatabaseRestoreForm` | 7 |
 | Script Testing | `SqlScriptTestingForm` | 8 |
 | Execution History / Reports | `ExecutionReportForm` | 9 |
-| Settings | `SettingsForm` ✅ | 10 |
+| Settings | `SettingsForm` ✅ | security baseline |
+
+**Extended plan: 16 sidebar entries.** The sidebar is grouped as follows. An entry whose phase is not
+delivered yet opens a placeholder page that lists its planned features.
+
+| Group | Entry | Form | Phase |
+|---|---|---|---|
+| WORKSPACE | Dashboard | `DashboardForm` | 1 ✅ |
+| WORKSPACE | Database Connections | `DatabaseConnectionForm` | 2 ✅ |
+| WORKSPACE | Database Explorer | `DatabaseExplorerForm` | 13 |
+| SCRIPTS | Repository Management | `RepositoryManagementForm` | 3 ✅ |
+| SCRIPTS | SQL Scripts | `SqlScriptExecutionForm` | 4–5 ✅ |
+| SCRIPTS | SQL Query Editor | `SqlQueryEditorForm` | 12 |
+| DATA | Data Import | `DataImportForm` | 10 ✅ |
+| DATA | Data Export | `DataExportForm` | 11 |
+| DATA | Database Backup | `DatabaseBackupForm` | 6 ✅ |
+| DATA | Database Restore | `DatabaseRestoreForm` | 7 ✅ |
+| TOOLS | Schema Comparison | `DatabaseSchemaComparisonForm` | 14 |
+| TOOLS | Database Object Manager | `DatabaseObjectManagerForm` | 15 |
+| TOOLS | Script Testing | `SqlScriptTestingForm` | 8 ✅ |
+| RESULTS | Execution History | `ExecutionReportForm` (central query and data operation history added in Phase 16) | 9 ✅ |
+| RESULTS | Reports | `ExecutionReportForm` | 9 ✅ |
+| SYSTEM | Settings | `SettingsForm` | ✅ |
 
 ---
 
@@ -168,6 +195,7 @@ Framework references: `System.Configuration` (App.config), `System.Security` (DP
 |---|---|---|
 | 3 ✅ | System.Text.Json 8.0.5 (+ `HttpClient`) | GitHub REST API v3 |
 | 5 ✅ | Microsoft.SqlServer.TransactSql.ScriptDom 180.140.0 (MIT, no dependencies) | GO batch splitting with the SQL Server lexer; syntax validation; detection of destructive statements (DROP, TRUNCATE, DELETE/UPDATE without WHERE, DROP COLUMN, ALTER DATABASE...) |
+| 10 ✅ | ExcelDataReader 3.7.0 (MIT, no dependencies on .NET Framework) | Reads `.xlsx` and `.xls` as a stream, row by row, for the data import. Writing `.xlsx` reports stays in `Common/Reporting` |
 | 9 ✅ | *(none)* | PDFsharp-MigraDoc, ClosedXML and CsvHelper were planned. The reports need tables, text and colours only, so the exporters were written in `Common/Reporting` instead (framework reference `System.IO.Compression` for `.xlsx`). This keeps the deployment free of extra assemblies and their version conflicts on .NET Framework 4.8 |
 
 ---
@@ -211,7 +239,8 @@ erDiagram
 | `BackupHistory` | 6 ✅ | ServerName, DatabaseName, BackupType (Full/Differential/Log), IsCopyOnly, Purpose (Manual/PreExecution/PreRestore), FilePath (on the SQL Server computer), IsCompressed, HasChecksum, Status, Started/CompletedUtc, DurationMs, BackupSize/CompressedSize, BackupSetPosition, First/LastLsn, VerificationStatus/Message, ErrorNumber/Message, ExecutionSessionId (FK), ExecutedBy, MachineName |
 | `RestoreHistory` | 7 ✅ | ServerName, SourceFilePath, BackupSetPosition, BackupType, SourceServer/Database, BackupFinishDate, SourceBackupHistoryId (FK), TargetDatabaseName, ReplacedExisting, IsProductionTarget, WithRecovery, SafetyBackupHistoryId (FK) / SafetyBackupFile, Status, Started/CompletedUtc, DurationMs, VerificationStatus/Message, ErrorNumber/Message, AuthorizedBy (required for a replaced production database), ExecutedBy, MachineName. `ExecutionSession.RestoreStatus` notes scripts run against a database restored in the same application session |
 | `TestRun` / `TestCaseResult` | 8 ✅ | TestRunId (GUID), Server/Database, IsProduction, IsolationMode (RollBack/Commit; production must roll back), RunMode, Repository/Branch/CommitSha, RestoreHistoryId (FK: the restore that produced the test database), totals (passed/failed/warning/skipped), OverallStatus, StatusMessage, ExecutedBy, MachineName, AppVersion, Started/CompletedUtc, DurationMs · Sequence, Category (Script/Object/Module/Reference/Procedure), TestName, ObjectName, ScriptPath, FileSha256, Status, Expected, Actual, StartedUtc, DurationMs, ErrorNumber/Line/Message, Details |
-| `AppRole` / `AppUserRole` | 10 ✅ | RoleName, RoleRank (Viewer 1 … Administrator 4), Description · PrincipalName (Windows account or group, unique, case-insensitive), PrincipalType (User/Group), RoleName, Notes, GrantedBy, GrantedUtc. Security policy in `AppSetting` (`Security.*`) |
+| `DataOperation` / `DataOperationIssue` | 10 ✅ (extended plan) | One row per data operation: OperationType (Import now; Export, Query, TableEdit, ObjectExecution in Phases 11–15), Server/Database, ObjectName, IsProduction, SourceName (file name without folder, CHECK), SourceFormat, FileSha256, FileSizeBytes, Mode, TransactionMode, BatchSize, Status, StatusMessage, row counts (read, inserted, updated, deleted, skipped, rejected, returned), ErrorNumber/Message (values redacted), Details (mapping summary), BackupHistoryId (FK), ExecutedBy, MachineName, AppVersion, Started/CompletedUtc, DurationMs · issues: Sequence, Severity, RowNumber, Location, ColumnName, Message. **No values from files, parameters or results are stored** |
+| `AppRole` / `AppUserRole` | security baseline ✅ | RoleName, RoleRank (Viewer 1 … Administrator 4), Description · PrincipalName (Windows account or group, unique, case-insensitive), PrincipalType (User/Group), RoleName, Notes, GrantedBy, GrantedUtc. Security policy in `AppSetting` (`Security.*`) |
 
 Phase 1 stored procedures: `usp_App_GetSchemaInfo`, `usp_AuditLog_Insert`, `usp_AuditLog_GetRecent`,
 `usp_AuditLog_Purge`, `usp_AppSetting_Get`, `usp_AppSetting_Upsert`.
@@ -230,10 +259,15 @@ wildcards in the text are escaped by `dbo.ufn_LikeContains`), `usp_History_GetFi
 `IX_ScriptExecution_Session`.
 Object checks read `sys.objects`, `sys.indexes`, `sys.schemas`, `sys.types`, `sys.triggers`, `sys.dm_sql_referenced_entities` and
 `sys.sql_expression_dependencies`; test scripts run through the Phase 5 batch executor inside a rolled-back transaction.
-Phase 10 stored procedures: `usp_Security_ResolveRole` (table type `dbo.PrincipalNameList`; with Windows authentication the
+Security baseline stored procedures: `usp_Security_ResolveRole` (table type `dbo.PrincipalNameList`; with Windows authentication the
 identity and groups come from `ORIGINAL_LOGIN()` / `IS_MEMBER`), `usp_AppRole_List`, `usp_AppUserRole_List`, `_Save`, `_Delete`,
 `usp_AuditLog_Search`; `usp_AppSetting_Upsert` and `usp_AuditLog_Purge` validate and audit their changes. The administrative
 procedures are granted only to the database role `[DbToolAdministrator]`.
+Phase 10 (Data Import, schema version 10) stored procedures: `usp_DataOperation_Start`, `_Complete`, `_SaveIssues`
+(table type `dbo.DataOperationIssueList`), `_Search`, `_Get`, `_FindPrevious` (warns when the same file content was already
+imported into the same table). Target tables are read from `sys.tables`, `sys.schemas`, `sys.columns`, `sys.types`, `sys.indexes`,
+`sys.index_columns`, `sys.default_constraints`, `sys.foreign_keys`, `sys.triggers` and `sys.partitions`; data is written to the target table only after a
+validation, with `SqlBulkCopy` into a session temp table and parameterised, set-based statements.
 
 ---
 
@@ -372,4 +406,11 @@ Planned execution sequence (Phase 5):
 | 7 | Database restore | Delivered |
 | 8 | SQL script testing module | Delivered |
 | 9 | Execution logs, history and report exports | Delivered |
-| 10 | Security hardening (roles, restrictions), error handling, full application testing | **Delivered (this phase)** |
+| — | Security baseline: roles, restrictions, policy, audit administration, error handling (delivered as "Phase 10" before the plan was extended) | Delivered |
+| 10 | Data Import: Excel, CSV, JSON, XML, SQL INSERT files; preview; mapping; validation; Insert / Update / Upsert / Replace; batches and rollback; import history | **Delivered (this phase)** |
+| 11 | Data Export | Planned |
+| 12 | Custom SQL Query Editor | Planned |
+| 13 | Database Explorer and Table Browser | Planned |
+| 14 | Database Schema Comparison | Planned |
+| 15 | Database Object Manager | Planned |
+| 16 | Security, performance optimisation and complete application testing (completes the security baseline; central query and data operation history with Excel, CSV and PDF export) | Planned |

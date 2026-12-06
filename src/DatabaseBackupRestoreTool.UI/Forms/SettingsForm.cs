@@ -214,7 +214,7 @@ namespace DatabaseBackupRestoreTool.UI.Forms
                      {
                          AuditCategories.Security, AuditCategories.Application, AuditCategories.Connection, AuditCategories.Repository,
                          AuditCategories.Scripts, AuditCategories.Execution, AuditCategories.Backup, AuditCategories.Restore,
-                         AuditCategories.Testing, AuditCategories.Report
+                         AuditCategories.Testing, AuditCategories.Report, AuditCategories.DataImport
                      })
             {
                 cboAuditCategory.Items.Add(new ComboItem<string>(category, category));
@@ -527,7 +527,7 @@ namespace DatabaseBackupRestoreTool.UI.Forms
                     changes.Add("Default role: " + AppRoleNames.ToName(_storedPolicy.DefaultRole) + " → " + AppRoleNames.ToName(policy.DefaultRole));
                 }
 
-                AddChange(changes, "Script execution on production", _storedPolicy.AllowProductionScriptExecution, policy.AllowProductionScriptExecution, "allowed", "not allowed");
+                AddChange(changes, "Script execution and data imports on production", _storedPolicy.AllowProductionScriptExecution, policy.AllowProductionScriptExecution, "allowed", "not allowed");
                 AddChange(changes, "Backup before production execution", _storedPolicy.RequireBackupBeforeProductionExecution, policy.RequireBackupBeforeProductionExecution, "required", "not required");
                 AddChange(changes, "Restore over a production database", _storedPolicy.AllowRestoreOverProduction, policy.AllowRestoreOverProduction, "allowed", "not allowed");
                 AddChange(changes, "Tests on production", _storedPolicy.AllowProductionTesting, policy.AllowProductionTesting, "allowed", "not allowed");
