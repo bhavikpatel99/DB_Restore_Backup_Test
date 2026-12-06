@@ -486,6 +486,14 @@ namespace DatabaseBackupRestoreTool.Common.Models
 
         public DateTime StartedUtc { get; set; }
 
+        /// <summary>
+        /// When the operation starts, Running operations of the same user and machine that started before this time are marked
+        /// Interrupted: the time this application instance started, as older ones cannot still be running. Operations of this
+        /// instance (the other tables of a multi-table export, an import running on another page) are left alone.
+        /// Null marks all of them (schema version 10 behaviour). Not stored.
+        /// </summary>
+        public DateTime? InterruptRunningBeforeUtc { get; set; }
+
         public DateTime? CompletedUtc { get; set; }
 
         public long? DurationMs { get; set; }

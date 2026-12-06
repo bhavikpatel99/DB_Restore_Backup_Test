@@ -212,7 +212,9 @@ namespace DatabaseBackupRestoreTool.Tests.Fakes
         public Task<IReadOnlyList<DataOperationRecord>> SearchAsync(DataOperationSearchCriteria criteria, CancellationToken cancellationToken)
         {
             LastCriteria = criteria;
-            return Task.FromResult<IReadOnlyList<DataOperationRecord>>(Completed.OrderByDescending(r => r.StartedUtc).ToList()); // newest first, like usp_DataOperation_Search
+            return Task.FromResult<IReadOnlyList<DataOperationRecord>>(Completed
+                .Where(r => criteria == null || string.IsNullOrEmpty(criteria.OperationType) || r.OperationType == criteria.OperationType)
+                .OrderByDescending(r => r.StartedUtc).ToList()); // newest first, like usp_DataOperation_Search
         }
 
         public Task<DataOperationDetail> GetAsync(Guid dataOperationId, CancellationToken cancellationToken)

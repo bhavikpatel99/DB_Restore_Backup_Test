@@ -127,7 +127,7 @@ namespace DatabaseBackupRestoreTool.Tests.Common
             Assert.That(widths[0], Is.EqualTo(3));
             Assert.That(widths[1], Is.EqualTo(13), "fits: natural width");
             Assert.That(widths[2], Is.EqualTo(40));
-            Assert.That(widths[3], Is.EqualTo(60), "capped");
+            Assert.That(widths[3], Is.EqualTo(64), "capped (a SHA-256 fits)");
 
             table.Columns.Clear();
             foreach (int i in Enumerable.Range(0, 12))

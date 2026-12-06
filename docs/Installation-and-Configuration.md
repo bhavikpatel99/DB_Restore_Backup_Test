@@ -47,14 +47,14 @@ Deploy-ApplicationDatabase.cmd SQL01\INSTANCE
 
 The scripts are idempotent and safe to run again. They create or upgrade the
 `DatabaseBackupRestoreTool` database, the tables, the stored procedures and the `DbToolApplication`
-and `DbToolAdministrator` roles, and record the schema version (currently 10).
+and `DbToolAdministrator` roles, and record the schema version (currently 11).
 
 **Run the deployment with your own Windows login.** Schema version 9 makes the Windows login that deploys it the
 first **Administrator** of the tool (see *Roles and security policy* below).
 
 Alternatively, execute the numbered scripts in SSMS in order: `000_CreateDatabase.sql`,
-`001_Phase1_CoreSchema.sql`, `002_Phase2_ConnectionProfiles.sql`, `003_Phase3_RepositoryProfiles.sql`, `004_Phase5_ExecutionHistory.sql`, `005_Phase6_BackupHistory.sql`, `006_Phase7_RestoreHistory.sql`, `007_Phase8_TestRuns.sql`, `008_Phase9_Reporting.sql`, `009_Phase10_Security.sql`, `010_Phase10_DataOperations.sql` (data import history, schema
-version 10). When you upgrade, run the scripts
+`001_Phase1_CoreSchema.sql`, `002_Phase2_ConnectionProfiles.sql`, `003_Phase3_RepositoryProfiles.sql`, `004_Phase5_ExecutionHistory.sql`, `005_Phase6_BackupHistory.sql`, `006_Phase7_RestoreHistory.sql`, `007_Phase8_TestRuns.sql`, `008_Phase9_Reporting.sql`, `009_Phase10_Security.sql`, `010_Phase10_DataOperations.sql` (data import history),
+`011_Phase11_DataExport.sql` (data export history, schema version 11). When you upgrade, run the scripts
 you haven't applied yet. Re-running all of them is also safe.
 
 ### Grant access (shared server)
@@ -246,6 +246,18 @@ written to the log file. **Copy Details** copies the masked details (no password
   log files or the audit log: the history holds row numbers, column names and messages, and SQL Server error text is
   stored with its values replaced by `(value hidden)`. The on-screen validation report and its export show the
   offending values so that the file can be corrected; store exported validation reports like the data file itself.
+
+### Exporting data (source databases)
+- Exports use the login of the active connection. It needs `SELECT` on the exported tables and permission to see their
+  definition (`VIEW DEFINITION`, for structure scripts). The tool adds no permissions and never changes the source.
+- Developers export from non-production databases; production databases need the DBA or Administrator role. System
+  databases and the tool's own database are not offered.
+- Files go to the folder you choose (default `Documents\Database Exports`). Each file is written as `*.partial` and
+  renamed when complete; existing files are replaced only with *Replace existing files*. The SHA-256 and size of each file
+  are recorded in `dbo.DataOperation` (`011_Phase11_DataExport.sql`), with the table, format, filter description
+  (column names and operators only) and row count. Filter values and row values are never stored there, nor in the log
+  files or the audit log. **Exported files contain the data itself: store and share them like the database.**
+- Generated SQL scripts are never run by the tool. Review them and run them yourself, against a test database first.
 
 ### GitHub access
 - Public repositories work without a token (GitHub allows 60 anonymous requests per hour).

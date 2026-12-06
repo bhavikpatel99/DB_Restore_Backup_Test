@@ -11,7 +11,7 @@ using Microsoft.Data.SqlClient;
 
 namespace DatabaseBackupRestoreTool.Data.Repositories
 {
-    /// <summary>The central data-operation history (dbo.DataOperation, schema version 10).</summary>
+    /// <summary>The central data-operation history (dbo.DataOperation, schema version 10; file hash on completion since version 11).</summary>
     public interface IDataOperationRepository
     {
         Task StartAsync(DataOperationRecord record, CancellationToken cancellationToken);
@@ -65,6 +65,7 @@ namespace DatabaseBackupRestoreTool.Data.Repositories
                 command.AddInput("@MachineName", SqlDbType.NVarChar, Truncate(record.MachineName, 128), 128);
                 command.AddInput("@AppVersion", SqlDbType.NVarChar, Truncate(record.AppVersion, 50), 50);
                 command.AddInput("@StartedUtc", SqlDbType.DateTime2, record.StartedUtc);
+                command.AddInput("@InterruptRunningBeforeUtc", SqlDbType.DateTime2, record.InterruptRunningBeforeUtc);
                 await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
             }
         }
@@ -89,6 +90,8 @@ namespace DatabaseBackupRestoreTool.Data.Repositories
                 command.AddInput("@ErrorMessage", SqlDbType.NVarChar, Truncate(record.ErrorMessage, 2000), 2000);
                 command.AddInput("@BackupHistoryId", SqlDbType.BigInt, record.BackupHistoryId);
                 command.AddInput("@CompletedUtc", SqlDbType.DateTime2, record.CompletedUtc ?? DateTime.UtcNow);
+                command.AddInput("@FileSha256", SqlDbType.Char, string.IsNullOrEmpty(record.FileSha256) ? null : record.FileSha256.ToLowerInvariant(), 64);
+                command.AddInput("@FileSizeBytes", SqlDbType.BigInt, record.FileSizeBytes);
                 await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
             }
         }

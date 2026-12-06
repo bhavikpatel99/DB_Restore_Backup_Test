@@ -116,7 +116,10 @@ namespace DatabaseBackupRestoreTool.Business.Models
         Testing,
 
         /// <summary>Importing data into a table of a production database (follows the script-execution policy).</summary>
-        DataImport
+        DataImport,
+
+        /// <summary>Exporting data from a production database (DBA role; no policy switch, nothing is changed).</summary>
+        DataExport
     }
 
     /// <summary>Keys of the security policy in dbo.AppSetting.</summary>

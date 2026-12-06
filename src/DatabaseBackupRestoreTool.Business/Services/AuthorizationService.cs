@@ -337,6 +337,8 @@ namespace DatabaseBackupRestoreTool.Business.Services
                     return "replacing the database with a restore";
                 case ProductionOperation.DataImport:
                     return "a data import";
+                case ProductionOperation.DataExport:
+                    return "a data export";
                 default:
                     return "testing";
             }

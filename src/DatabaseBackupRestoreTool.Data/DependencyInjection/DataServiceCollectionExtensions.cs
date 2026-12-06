@@ -1,10 +1,12 @@
 using Microsoft.Extensions.DependencyInjection;
 using DatabaseBackupRestoreTool.Data.BackupRestore;
+using DatabaseBackupRestoreTool.Data.Export;
 using DatabaseBackupRestoreTool.Data.GitHub;
 using DatabaseBackupRestoreTool.Data.Import;
 using DatabaseBackupRestoreTool.Data.LocalScripts;
 using DatabaseBackupRestoreTool.Data.Preferences;
 using DatabaseBackupRestoreTool.Data.Repositories;
+using DatabaseBackupRestoreTool.Data.Schema;
 using DatabaseBackupRestoreTool.Data.SqlServer;
 
 namespace DatabaseBackupRestoreTool.Data.DependencyInjection
@@ -36,6 +38,9 @@ namespace DatabaseBackupRestoreTool.Data.DependencyInjection
             services.AddSingleton<IUserPreferencesStore, UserPreferencesStore>();
             services.AddSingleton<ISecurityRepository, SecurityRepository>();
             services.AddSingleton<IDataOperationRepository, DataOperationRepository>();
+            services.AddSingleton<ITableDefinitionReader, SqlTableDefinitionReader>();
+            services.AddSingleton<ISqlTableExporter, SqlTableExporter>();
+            services.AddSingleton<IExportWriterFactory, ExportWriterFactory>();
             services.AddSingleton<IImportFileReaderFactory, ImportFileReaderFactory>();
             services.AddSingleton<ISqlTableImporter, SqlTableImporter>();
             return services;
