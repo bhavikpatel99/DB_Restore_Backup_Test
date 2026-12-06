@@ -55,6 +55,7 @@ namespace DatabaseBackupRestoreTool.Business.Services
         private readonly IAppLogger _logger;
         private readonly IBackupService _backup;
         private readonly string _appVersion;
+        private readonly DateTime? _instanceStartedUtc;
         private readonly HashSet<Guid> _usedPlans = new HashSet<Guid>();
         private int _running;
 
@@ -87,6 +88,7 @@ namespace DatabaseBackupRestoreTool.Business.Services
             _clock = Guard.NotNull(clock, nameof(clock));
             _logger = Guard.NotNull(logger, nameof(logger)).ForContext<DataImportService>();
             _appVersion = runtime == null ? null : runtime.Version;
+            _instanceStartedUtc = runtime == null ? (DateTime?)null : runtime.StartedUtc;
             _backup = backup;
         }
 
@@ -1615,7 +1617,8 @@ namespace DatabaseBackupRestoreTool.Business.Services
                 ExecutedBy = _currentUser.UserName,
                 MachineName = _currentUser.MachineName,
                 AppVersion = _appVersion,
-                StartedUtc = result.StartedUtc
+                StartedUtc = result.StartedUtc,
+                InterruptRunningBeforeUtc = _instanceStartedUtc ?? result.StartedUtc
             };
         }
 

@@ -256,12 +256,13 @@ namespace DatabaseBackupRestoreTool.Data.Import
         {
             foreach (XAttribute attribute in element.Attributes().Where(IsDataAttribute))
             {
-                Add(prefix + attribute.Name.LocalName, attribute.Value, values, seen);
+                Add(prefix + XmlConvert.DecodeName(attribute.Name.LocalName), attribute.Value, values, seen);
             }
 
             foreach (XElement child in element.Elements())
             {
-                string name = prefix + child.Name.LocalName;
+                // Names such as Order_x0020_Date (XmlConvert-encoded, as the Data Export writes them) are decoded.
+                string name = prefix + XmlConvert.DecodeName(child.Name.LocalName);
                 if ((child.HasElements || child.Attributes().Any(IsDataAttribute)) && depth < MaxFlattenDepth)
                 {
                     Flatten(child, name + ".", values, seen, depth + 1);

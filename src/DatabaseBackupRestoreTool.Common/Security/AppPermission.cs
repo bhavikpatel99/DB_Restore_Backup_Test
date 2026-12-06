@@ -36,6 +36,9 @@ namespace DatabaseBackupRestoreTool.Common.Security
         /// <summary>Importing data into tables (non-production databases).</summary>
         ImportData,
 
+        /// <summary>Exporting table data and structure to files (production databases need the DBA role).</summary>
+        ExportData,
+
         /// <summary>Restoring backups.</summary>
         RestoreDatabase,
 
@@ -67,6 +70,7 @@ namespace DatabaseBackupRestoreTool.Common.Security
             { AppPermission.RunTests, AppRole.Developer },
             { AppPermission.CreateBackup, AppRole.Developer },
             { AppPermission.ImportData, AppRole.Developer },
+            { AppPermission.ExportData, AppRole.Developer },
             { AppPermission.RestoreDatabase, AppRole.Dba },
             { AppPermission.ProductionOperations, AppRole.Dba },
             { AppPermission.ViewAuditLog, AppRole.Dba },
@@ -119,6 +123,8 @@ namespace DatabaseBackupRestoreTool.Common.Security
                     return "back up databases";
                 case AppPermission.ImportData:
                     return "import data into tables";
+                case AppPermission.ExportData:
+                    return "export table data to files";
                 case AppPermission.RestoreDatabase:
                     return "restore databases";
                 case AppPermission.ProductionOperations:

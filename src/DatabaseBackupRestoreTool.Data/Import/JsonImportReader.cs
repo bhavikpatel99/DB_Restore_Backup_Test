@@ -216,6 +216,19 @@ namespace DatabaseBackupRestoreTool.Data.Import
             }
         }
 
+        private static bool IsZeroLiteral(string raw)
+        {
+            foreach (char c in raw)
+            {
+                if (c >= '1' && c <= '9')
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
         internal static object ToValue(JsonElement value)
         {
             switch (value.ValueKind)
@@ -230,7 +243,11 @@ namespace DatabaseBackupRestoreTool.Data.Import
                         return integer;
                     }
 
-                    if (value.TryGetDecimal(out number))
+                    // A number with an exponent (1.5E-300) is a floating-point value: as decimal it would be rounded
+                    // (to 0 below 1E-28) without an error. Plain numbers keep their exact decimal value.
+                    string raw = value.GetRawText();
+                    bool exponent = raw.IndexOf('e') >= 0 || raw.IndexOf('E') >= 0;
+                    if (!exponent && value.TryGetDecimal(out number) && (number != 0m || IsZeroLiteral(raw)))
                     {
                         return number;
                     }

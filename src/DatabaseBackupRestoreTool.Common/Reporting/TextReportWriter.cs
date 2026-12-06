@@ -18,7 +18,7 @@ namespace DatabaseBackupRestoreTool.Common.Reporting
         /// <summary>Tables may be wider than the page: a file viewer scrolls, and narrow columns cut every value.</summary>
         public const int TableWidth = 200;
 
-        private const int MaxColumnWidth = 60;
+        private const int MaxColumnWidth = 64;
         private readonly bool _logOnly;
 
         public TextReportWriter(bool logOnly = false)

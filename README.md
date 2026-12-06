@@ -13,7 +13,7 @@ A Windows Forms desktop application (C#, .NET Framework 4.8) for developers and 
 9. import Excel, CSV, JSON, XML and SQL INSERT files into a table
 10. export data, write and run queries, browse and compare databases, manage database objects (planned, Phases 11–15)
 
-> **Status: the plan was extended to 16 phases. Phases 1–10 are delivered; Phase 10 (Data Import) is the latest.**
+> **Status: the plan was extended to 16 phases. Phases 1–11 are delivered; Phase 11 (Data Export) is the latest.**
 > - Phase 1: architecture, infrastructure, dashboard.
 > - Phase 2: SQL Server connections. Test Connection, Make Connection, saved profiles with
 >   DPAPI-protected passwords, switching between profiles, production detection.
@@ -47,7 +47,13 @@ A Windows Forms desktop application (C#, .NET Framework 4.8) for developers and 
 >   confirmation), SqlBulkCopy in batches with one transaction or a transaction per batch, rollback, a backup before
 >   production imports, validation and import reports, and import history. Values from the file never reach logs,
 >   the audit trail or the history.
-> - Planned: Phase 11 Data Export, 12 SQL Query Editor, 13 Database Explorer, 14 Schema Comparison,
+>   Exports keep empty strings and NULL apart (see the Phase 11 notes for the limits of CSV and Excel).
+> - Phase 11: data export. One or more tables to Excel (.xlsx), CSV, JSON, XML or SQL INSERT scripts: columns,
+>   filters (parameterized) and sorting per table, a 1,000-row preview and row count, data only / structure and data /
+>   structure only, one file per table or one workbook or script for all, streaming with progress and cancel,
+>   SHA-256 of every file, a completion report and export history. SQL scripts escape every value, handle identity
+>   columns and NULLs, contain no USE or DROP, and are never run by the tool.
+> - Planned: Phase 12 SQL Query Editor, 13 Database Explorer, 14 Schema Comparison,
 >   15 Database Object Manager, 16 security, performance and complete application testing.
 
 ## Quick start
@@ -88,3 +94,4 @@ A Windows Forms desktop application (C#, .NET Framework 4.8) for developers and 
 - [Security baseline delivery notes](docs/Phase-10-Delivery.md): security, error handling and the application test plan
   (delivered as "Phase 10" before the plan was extended to 16 phases)
 - [Phase 10 delivery notes: Data Import](docs/Phase-10-Data-Import-Delivery.md)
+- [Phase 11 delivery notes: Data Export](docs/Phase-11-Data-Export-Delivery.md)
