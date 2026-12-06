@@ -44,6 +44,7 @@ namespace DatabaseBackupRestoreTool.UI.Forms
         private DateTime _lastAppDatabaseCheckUtc = DateTime.MinValue;
         private bool _isRefreshing;
         private bool _refreshPending;
+        private bool _cleanedUp;
 
         public DashboardForm(
             IDashboardService dashboard,
@@ -124,7 +125,7 @@ namespace DatabaseBackupRestoreTool.UI.Forms
 
         private async void BeginRefresh(bool checkAppDatabase)
         {
-            if (IsDisposed)
+            if (IsDisposed || _cleanedUp)
             {
                 return;
             }
@@ -589,12 +590,35 @@ namespace DatabaseBackupRestoreTool.UI.Forms
             }
         }
 
+        /// <summary>
+        /// Runs once. The Disposed event can be raised more than once: the page is disposed with the main window
+        /// (it is one of its child controls) and again by the service container that created it, when the
+        /// application exits. Cancelling the token a second time, after it was disposed, would throw
+        /// ObjectDisposedException during shutdown.
+        /// </summary>
         private void DashboardForm_Disposed(object sender, EventArgs e)
         {
+            if (_cleanedUp)
+            {
+                return;
+            }
+
+            _cleanedUp = true;
             _session.Changed -= Session_Changed;
             _logStore.EntryAdded -= LogStore_EntryAdded;
-            _lifetime.Cancel();
-            _lifetime.Dispose();
+            try
+            {
+                _lifetime.Cancel();
+            }
+            catch (AggregateException ex)
+            {
+                // A callback registered on the token failed; the form is closing, so it is logged only.
+                _logger.Warning(ex, "Cancelling the dashboard refresh raised an error during shutdown");
+            }
+            finally
+            {
+                _lifetime.Dispose();
+            }
         }
     }
 }

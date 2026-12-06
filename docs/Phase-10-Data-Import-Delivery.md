@@ -325,3 +325,11 @@ Bugs found by the SQL Server tests and fixed before this delivery:
 - **Issue list:** the first 1,000 issues are stored in the history. The validation report on screen and its export contain all issues.
 - **PDF character set:** as in earlier phases, PDF reports use the standard fonts; names outside Windows-1252 print as `?` in PDF only.
 - **Next phase:** Phase 11, Data Export. It reuses the connection manager, the central `dbo.DataOperation` history and the report exporters.
+
+## 12. Fixes after review
+
+| Reported | Cause | Fix |
+|---|---|---|
+| Fatal error when closing the application: `ObjectDisposedException: The CancellationTokenSource has been disposed` in `DashboardForm_Disposed` | Every page is disposed twice at exit: once with the main window (pages are its child controls) and once more by the service container that created it. Windows Forms raises the `Disposed` event on every `Dispose` call. The Dashboard's handler cancelled its refresh token again after it had already disposed it on the first call | `DashboardForm` cleans up only once (`_cleanedUp` flag). The token is cancelled in `try`/`finally` and always disposed, and a refresh is no longer started after the cleanup. The other pages' `Disposed` handlers were reviewed: they only unsubscribe events and cancel tokens that are never disposed, so they are safe to run twice |
+
+Verification: the shutdown was reproduced in the demo application with the earlier code (same exception and stack), then repeated with the fix. The application closes cleanly, both straight away and after opening all 16 pages.
