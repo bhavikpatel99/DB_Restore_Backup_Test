@@ -24,7 +24,8 @@ and a final security, performance and testing phase). Each phase then implements
 | Security | No secrets in logs; audit trail; roles; SQL-injection safety; production guard | Masking logger, append-only audit table, stored procedures only, Windows-identity roles |
 | Data import (Phase 10) | xlsx/xls, CSV, JSON, XML, SQL INSERT; preview; mapping; validation before any change; Insert Only / Update / Upsert / Replace; batches, transactions, rollback; history | Streaming readers (ExcelDataReader for Excel; SQL INSERT files parsed with ScriptDom, never executed); a converter to the exact column types; `SqlBulkCopy` into a session temp table, then set-based INSERT/UPDATE with identifiers from the catalog (`QUOTENAME` rules) and parameters; `sp_getapplock` per table; rows counted with `ROWCOUNT_BIG()` so trigger rows are not counted. File values never reach logs, audit or history; SQL error text is redacted (`DataValueRedactor`) |
 | Data export (Phase 11) | xlsx, CSV, JSON, XML, SQL INSERT; one or more tables; columns, filters and sorting; data and/or structure; streaming; progress; report; history | A parameterized SELECT per table (names from the catalog, `QUOTENAME` rules, LIKE escaping) read with `SequentialAccess` and written row by row by one writer per format (`.xlsx` streamed with `System.IO.Compression`). Files are written as `.partial` and renamed when complete, then hashed (SHA-256). SQL scripts: escaped literals, `IDENTITY_INSERT`, guarded CREATE statements from `SqlTableDefinitionReader` + `TableScriptGenerator`, no USE/DROP, never executed. Filter and row values never reach logs, audit or history |
-| Query editor, explorer, schema comparison, object manager (Phases 12–15) | See the extended specification | All use the active connection (`IActiveConnectionContext`) and the logging, audit, role and production-protection infrastructure; no module opens its own kind of connection. Destructive statements need confirmation; generated synchronisation scripts are never run automatically |
+| Query editor (Phase 12) | Tabs, highlighting, formatting, completion, find/replace, undo; Execute / Selected / Current batch / All / Cancel; GO, transactions, procedures; result sets and messages with editor lines; read-only mode; history | One `SqlQuerySession` (a `SqlConnection` built from the active connection) per tab. Text is split and checked by `SqlQueryAnalyzer` (ScriptDom) before anything is sent: exactly the selected text runs; UPDATE/DELETE without WHERE, destructive statements, USE and multi-statement selections need confirmation; read-only refuses changes and wraps reads in a rolled-back transaction; system and tool databases are forced read-only; the session database is checked after each batch. Production: DBA role, typed name, policy backup. History: metadata only in `dbo.DataOperation` (`OperationType = 'Query'`); text only in the DPAPI-encrypted local history, secrets masked |
+| Explorer, schema comparison, object manager (Phases 13–15) | See the extended specification | All use the active connection (`IActiveConnectionContext`) and the logging, audit, role and production-protection infrastructure; no module opens its own kind of connection. Destructive statements need confirmation; generated synchronisation scripts are never run automatically |
 
 Non-functional: responsive UI (everything async), resilient to an unavailable application
 database, works at 100%–200% display scaling, structured logs, unit-testable business logic.
@@ -98,6 +99,7 @@ DatabaseBackupRestoreTool.sln
 │   │   ├── Import/                    file readers (CSV, Excel, JSON, XML, SQL INSERT) and the SqlBulkCopy import engine (Phase 10)
 │   │   ├── Export/                    streaming table reader, query builder and file writers (xlsx, CSV, JSON, XML, SQL) (Phase 11)
 │   │   ├── Schema/                    table structure reader (catalog views) and CREATE script generator (Phase 11)
+│   │   ├── QueryHistory/              DPAPI-encrypted local query history (Phase 12)
 │   │   ├── DependencyInjection/       AddDataServices()
 │   │   ├── GitHub/                    IGitRepositoryProvider, GitHub REST client, provider factory
 │   │   ├── Repositories/              application-database repositories (stored procedures)
@@ -158,7 +160,7 @@ delivered yet opens a placeholder page that lists its planned features.
 | WORKSPACE | Database Explorer | `DatabaseExplorerForm` | 13 |
 | SCRIPTS | Repository Management | `RepositoryManagementForm` | 3 ✅ |
 | SCRIPTS | SQL Scripts | `SqlScriptExecutionForm` | 4–5 ✅ |
-| SCRIPTS | SQL Query Editor | `SqlQueryEditorForm` | 12 |
+| SCRIPTS | SQL Query Editor | `SqlQueryEditorForm` | 12 ✅ |
 | DATA | Data Import | `DataImportForm` | 10 ✅ |
 | DATA | Data Export | `DataExportForm` | 11 ✅ |
 | DATA | Database Backup | `DatabaseBackupForm` | 6 ✅ |
@@ -277,6 +279,11 @@ application instance (`@InterruptRunningBeforeUtc`), so only operations left *Ru
 *Interrupted*. Table structure is read from `sys.tables`, `sys.schemas`, `sys.columns`, `sys.types`, `sys.identity_columns`, `sys.computed_columns`,
 `sys.default_constraints`, `sys.check_constraints`, `sys.key_constraints`, `sys.indexes`, `sys.index_columns`, `sys.foreign_keys`,
 `sys.foreign_key_columns`, `sys.xml_schema_collections` and `sys.partitions`.
+Phase 12 (SQL Query Editor, schema version 12) records one `dbo.DataOperation` row per query run (`OperationType = 'Query'`)
+with metadata only: SHA-256 of the executed text, statement kinds and options (`Details`), changed objects, rows returned,
+the new `RowsAffected` column, duration and the redacted error. `usp_DataOperation_Complete` takes `@RowsAffected`; the
+search, get and find-previous procedures return it. The completion catalog is read from `sys.schemas`, `sys.objects`, `sys.all_objects` and
+`sys.all_columns`.
 
 ---
 
@@ -417,8 +424,8 @@ Planned execution sequence (Phase 5):
 | 9 | Execution logs, history and report exports | Delivered |
 | — | Security baseline: roles, restrictions, policy, audit administration, error handling (delivered as "Phase 10" before the plan was extended) | Delivered |
 | 10 | Data Import: Excel, CSV, JSON, XML, SQL INSERT files; preview; mapping; validation; Insert / Update / Upsert / Replace; batches and rollback; import history | Delivered |
-| 11 | Data Export: Excel, CSV, JSON, XML, SQL INSERT; columns, filters, sorting; data and/or structure; streaming; report; export history | **Delivered (this phase)** |
-| 12 | Custom SQL Query Editor | Planned |
+| 11 | Data Export: Excel, CSV, JSON, XML, SQL INSERT; columns, filters, sorting; data and/or structure; streaming; report; export history | Delivered |
+| 12 | Custom SQL Query Editor: tabs, highlighting, formatting, completion; selection / batch / all; transactions; result sets; safety confirmations; read-only; history | **Delivered (this phase)** |
 | 13 | Database Explorer and Table Browser | Planned |
 | 14 | Database Schema Comparison | Planned |
 | 15 | Database Object Manager | Planned |

@@ -61,8 +61,17 @@ namespace DatabaseBackupRestoreTool.Data.SqlServer
             var warnings = new List<QueryWarning>();
             var errors = new List<QueryWarning>();
             bool parsed = true;
+
+            // A SQLCMD line (":r C:\x.sql") is not T-SQL, so the lexer also complains about it; report only the clear
+            // "SQLCMD command ... is not supported" for that line.
+            var sqlCmdLines = new HashSet<int>(script.Issues.Where(i => i.Kind == SqlScriptIssueKind.SqlCmdCommand).Select(i => i.Line));
             foreach (SqlScriptIssue issue in script.Issues)
             {
+                if ((issue.Kind == SqlScriptIssueKind.Lexical || issue.Kind == SqlScriptIssueKind.Syntax) && sqlCmdLines.Contains(issue.Line))
+                {
+                    continue;
+                }
+
                 int line = issue.Line > 0 ? issue.Line + lineOffset : 0;
                 switch (issue.Kind)
                 {

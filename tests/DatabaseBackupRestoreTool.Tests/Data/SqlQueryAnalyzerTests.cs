@@ -60,6 +60,16 @@ namespace DatabaseBackupRestoreTool.Tests.Data
         }
 
         [Test]
+        public void Sqlcmd_line_reports_only_the_sqlcmd_error()
+        {
+            SqlQueryAnalysis analysis = Analyze("SELECT 1;\n:r C:\\scripts\\other.sql\nSELECT 2;", 5);
+
+            Assert.That(analysis.Errors, Has.Count.EqualTo(1));
+            Assert.That(analysis.Errors[0].Line, Is.EqualTo(6));
+            Assert.That(analysis.Errors[0].Message, Does.Contain("SQLCMD command ':r' is not supported"));
+        }
+
+        [Test]
         public void Warns_about_update_and_delete_without_where()
         {
             SqlQueryAnalysis analysis = Analyze("SELECT 1;\nUPDATE dbo.T SET a = 1;\nDELETE FROM dbo.U;\nDELETE FROM dbo.V WHERE id = 1;", 10);

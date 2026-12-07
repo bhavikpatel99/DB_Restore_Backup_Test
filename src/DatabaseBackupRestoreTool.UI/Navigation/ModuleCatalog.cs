@@ -9,7 +9,7 @@ namespace DatabaseBackupRestoreTool.UI.Navigation
     public static class ModuleCatalog
     {
         /// <summary>Phase delivered by this build; modules from later phases show a placeholder page.</summary>
-        public const int CurrentPhase = 11;
+        public const int CurrentPhase = 12;
 
         public static readonly IReadOnlyList<ModuleDescriptor> All = new[]
         {

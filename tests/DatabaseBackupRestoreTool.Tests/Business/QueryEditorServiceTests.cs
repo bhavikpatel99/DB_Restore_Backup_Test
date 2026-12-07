@@ -260,6 +260,24 @@ namespace DatabaseBackupRestoreTool.Tests.Business
         }
 
         [Test]
+        public void A_timeout_is_reported_as_a_timeout()
+        {
+            _sessions.Outcome = sql => new QueryBatchOutcome
+            {
+                Succeeded = false,
+                TimedOut = true,
+                FirstError = new QueryMessage { Kind = QueryMessageKind.Error, Number = -2, Text = "Execution Timeout Expired." },
+                Messages = { new QueryMessage { Kind = QueryMessageKind.Error, Number = -2, Text = "Execution Timeout Expired." } }
+            };
+
+            QueryExecutionResult result = Run(_service.CreateTab(), "WAITFOR DELAY '00:01:00'");
+
+            Assert.That(result.Status, Is.EqualTo(QueryExecutionStatus.Failed));
+            Assert.That(result.TimedOut, Is.True);
+            Assert.That(result.Message, Does.StartWith("Query timed out after 30 s"));
+        }
+
+        [Test]
         public void Sqlcmd_commands_are_refused()
         {
             QueryExecutionPlan plan = Plan(_service.CreateTab(), Request(":connect OTHER\nSELECT 1"));

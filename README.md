@@ -11,9 +11,9 @@ A Windows Forms desktop application (C#, .NET Framework 4.8) for developers and 
 7. test database objects
 8. produce execution reports (PDF, Excel, CSV, TXT)
 9. import Excel, CSV, JSON, XML and SQL INSERT files into a table
-10. export data, write and run queries, browse and compare databases, manage database objects (planned, Phases 11–15)
+10. export data, write and run queries, browse and compare databases, manage database objects (Phases 11–12 delivered; 13–15 planned)
 
-> **Status: the plan was extended to 16 phases. Phases 1–11 are delivered; Phase 11 (Data Export) is the latest.**
+> **Status: the plan was extended to 16 phases. Phases 1–12 are delivered; Phase 12 (SQL Query Editor) is the latest.**
 > - Phase 1: architecture, infrastructure, dashboard.
 > - Phase 2: SQL Server connections. Test Connection, Make Connection, saved profiles with
 >   DPAPI-protected passwords, switching between profiles, production detection.
@@ -53,7 +53,14 @@ A Windows Forms desktop application (C#, .NET Framework 4.8) for developers and 
 >   structure only, one file per table or one workbook or script for all, streaming with progress and cancel,
 >   SHA-256 of every file, a completion report and export history. SQL scripts escape every value, handle identity
 >   columns and NULLs, contain no USE or DROP, and are never run by the tool.
-> - Planned: Phase 12 SQL Query Editor, 13 Database Explorer, 14 Schema Comparison,
+> - Phase 12: SQL Query Editor. Tabs with syntax highlighting, line numbers, auto indent, Format SQL, find and
+>   replace, comment / uncomment, completion from the database catalog, undo / redo, and .sql files. Execute,
+>   Execute Selected, Execute Current Batch, Execute All and Cancel; GO batches, transactions and stored procedures;
+>   several result sets, rows returned and affected, and SQL errors at their editor line. Runs only in the connected
+>   database; UPDATE/DELETE without WHERE, DROP, TRUNCATE and USE need confirmation; read-only mode; production needs
+>   the DBA role, the typed database name and, by policy, a backup first. Query text never reaches logs, the audit
+>   trail or the server history; the local history is DPAPI-encrypted with secrets masked.
+> - Planned: Phase 13 Database Explorer, 14 Schema Comparison,
 >   15 Database Object Manager, 16 security, performance and complete application testing.
 
 ## Quick start
@@ -95,3 +102,4 @@ A Windows Forms desktop application (C#, .NET Framework 4.8) for developers and 
   (delivered as "Phase 10" before the plan was extended to 16 phases)
 - [Phase 10 delivery notes: Data Import](docs/Phase-10-Data-Import-Delivery.md)
 - [Phase 11 delivery notes: Data Export](docs/Phase-11-Data-Export-Delivery.md)
+- [Phase 12 delivery notes: SQL Query Editor](docs/Phase-12-Query-Editor-Delivery.md)

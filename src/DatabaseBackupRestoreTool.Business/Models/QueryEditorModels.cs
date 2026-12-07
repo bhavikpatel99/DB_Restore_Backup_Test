@@ -220,6 +220,15 @@ namespace DatabaseBackupRestoreTool.Business.Models
 
         public bool ReadOnly { get; set; }
 
+        /// <summary>The run stopped because a batch exceeded the timeout.</summary>
+        public bool TimedOut { get; set; }
+
+        /// <summary>The run stopped because the connection to the server broke.</summary>
+        public bool ConnectionLost { get; set; }
+
+        /// <summary>The timeout the run used (0 = none).</summary>
+        public int TimeoutSeconds { get; set; }
+
         public DateTime StartedUtc { get; set; }
 
         public TimeSpan Duration { get; set; }

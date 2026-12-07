@@ -258,6 +258,12 @@ namespace DatabaseBackupRestoreTool.Common.Models
                 return Text;
             }
 
+            // Number 0: not a SQL Server error (the tool's own message, or a client-side failure).
+            if (Number == 0)
+            {
+                return Line > 0 ? "Line " + Line + ": " + Text : Text;
+            }
+
             string where = !string.IsNullOrEmpty(Procedure)
                 ? ", Procedure " + Procedure + ", Line " + ServerLine
                 : Line > 0 ? ", Line " + Line : string.Empty;

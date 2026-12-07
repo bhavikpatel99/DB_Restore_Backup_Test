@@ -54,7 +54,7 @@ first **Administrator** of the tool (see *Roles and security policy* below).
 
 Alternatively, execute the numbered scripts in SSMS in order: `000_CreateDatabase.sql`,
 `001_Phase1_CoreSchema.sql`, `002_Phase2_ConnectionProfiles.sql`, `003_Phase3_RepositoryProfiles.sql`, `004_Phase5_ExecutionHistory.sql`, `005_Phase6_BackupHistory.sql`, `006_Phase7_RestoreHistory.sql`, `007_Phase8_TestRuns.sql`, `008_Phase9_Reporting.sql`, `009_Phase10_Security.sql`, `010_Phase10_DataOperations.sql` (data import history),
-`011_Phase11_DataExport.sql` (data export history, schema version 11). When you upgrade, run the scripts
+`011_Phase11_DataExport.sql` (data export history), `012_Phase12_QueryEditor.sql` (query history, schema version 12). When you upgrade, run the scripts
 you haven't applied yet. Re-running all of them is also safe.
 
 ### Grant access (shared server)
@@ -258,6 +258,21 @@ written to the log file. **Copy Details** copies the masked details (no password
   (column names and operators only) and row count. Filter values and row values are never stored there, nor in the log
   files or the audit log. **Exported files contain the data itself: store and share them like the database.**
 - Generated SQL scripts are never run by the tool. Review them and run them yourself, against a test database first.
+
+### SQL Query Editor
+- Queries run with the login of the active connection, in the database shown in the editor's banner, and need the
+  permissions the query itself needs (as in SSMS). The completion list needs `VIEW DEFINITION`; without it, only
+  keywords are offered.
+- Developers run queries on non-production databases; production databases need the DBA or Administrator role, and a
+  change also needs the database name typed and, when the security policy says so, a verified backup first (to the
+  pre-execution backup folder). Production tabs start read-only; system databases and the tool's own database are
+  always read-only.
+- Each run is recorded in `dbo.DataOperation` (`012_Phase12_QueryEditor.sql`) with metadata only: the SHA-256 of the
+  query text, statement kinds, row counts, duration and the error number. The query text is never stored on the server,
+  in log files or in the audit log.
+- *My recent queries* (the last 200) are kept with their text in `%LOCALAPPDATA%\DatabaseBackupTool\query-history.dat`,
+  encrypted with DPAPI for the current Windows user, with passwords and secrets masked. **Clear My History** deletes them.
+- Timeout (default 60 s) and the maximum rows kept per result set (default 50,000) are per-user settings on the page.
 
 ### GitHub access
 - Public repositories work without a token (GitHub allows 60 anonymous requests per hour).

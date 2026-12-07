@@ -524,6 +524,7 @@ namespace DatabaseBackupRestoreTool.Business.Services
                 ServerName = plan.ServerName,
                 DatabaseName = plan.DatabaseName,
                 ReadOnly = plan.ReadOnly,
+                TimeoutSeconds = plan.TimeoutSeconds,
                 StartedUtc = _clock.UtcNow,
                 BatchCount = plan.Analysis == null ? 0 : plan.Analysis.Batches.Count,
                 TransactionCount = tab == null ? 0 : tab.TransactionCount
@@ -724,6 +725,8 @@ namespace DatabaseBackupRestoreTool.Business.Services
                         else if (!outcome.Succeeded)
                         {
                             result.Status = QueryExecutionStatus.Failed;
+                            result.TimedOut = outcome.TimedOut;
+                            result.ConnectionLost = outcome.ConnectionBroken;
                         }
 
                         if (result.Status != QueryExecutionStatus.Succeeded)
@@ -960,6 +963,16 @@ namespace DatabaseBackupRestoreTool.Business.Services
                 case QueryExecutionStatus.Cancelled:
                     return "Query cancelled: " + counts + " before it stopped.";
                 default:
+                    if (result.TimedOut)
+                    {
+                        return "Query timed out after " + result.TimeoutSeconds.ToString(CultureInfo.InvariantCulture) + " s: " + counts + " before it stopped.";
+                    }
+
+                    if (result.ConnectionLost)
+                    {
+                        return "The connection to the server was lost: " + counts + ". Check the server; the tab reconnects on the next run.";
+                    }
+
                     return "Query completed with errors" + (result.FirstError == null ? string.Empty : " (Msg " + result.FirstError.Number + ")") + ": " + counts + ".";
             }
         }
@@ -1045,7 +1058,7 @@ namespace DatabaseBackupRestoreTool.Business.Services
         }
 
         /// <summary>"SELECT x3, UPDATE" in statement order.</summary>
-        internal static string DescribeKinds(IEnumerable<QueryStatementInfo> statements)
+        public static string DescribeKinds(IEnumerable<QueryStatementInfo> statements)
         {
             var counts = new List<KeyValuePair<string, int>>();
             foreach (QueryStatementInfo statement in statements)
