@@ -11,9 +11,9 @@ A Windows Forms desktop application (C#, .NET Framework 4.8) for developers and 
 7. test database objects
 8. produce execution reports (PDF, Excel, CSV, TXT)
 9. import Excel, CSV, JSON, XML and SQL INSERT files into a table
-10. export data, write and run queries, browse and compare databases, manage database objects (Phases 11–12 delivered; 13–15 planned)
+10. export data, write and run queries, browse and compare databases, manage database objects (Phases 11–13 delivered; 14–15 planned)
 
-> **Status: the plan was extended to 16 phases. Phases 1–12 are delivered; Phase 12 (SQL Query Editor) is the latest.**
+> **Status: the plan was extended to 16 phases. Phases 1–13 are delivered; Phase 13 (Database Explorer) is the latest.**
 > - Phase 1: architecture, infrastructure, dashboard.
 > - Phase 2: SQL Server connections. Test Connection, Make Connection, saved profiles with
 >   DPAPI-protected passwords, switching between profiles, production detection.
@@ -60,8 +60,16 @@ A Windows Forms desktop application (C#, .NET Framework 4.8) for developers and 
 >   database; UPDATE/DELETE without WHERE, DROP, TRUNCATE and USE need confirmation; read-only mode; production needs
 >   the DBA role, the typed database name and, by policy, a backup first. Query text never reaches logs, the audit
 >   trail or the server history; the local history is DPAPI-encrypted with secrets masked.
-> - Planned: Phase 13 Database Explorer, 14 Schema Comparison,
->   15 Database Object Manager, 16 security, performance and complete application testing.
+> - Phase 13: Database Explorer. A tree of the server's databases with Tables, Views, Stored Procedures, Functions,
+>   Triggers and Schemas; table tabs for Data, Columns, Primary Keys, Foreign Keys, Indexes, Constraints, Dependencies
+>   and Properties; definitions and parameters of views, procedures, functions and triggers. Table data is read one
+>   page at a time, with search, parameterized filters, multi-column sort, copy, export of selected rows, and hand-offs
+>   to Data Export, Data Import and the Query Editor. An explicit edit mode validates every cell and saves inserts,
+>   changes and deletes with parameterized statements in one transaction, detects rows changed by someone else, and
+>   asks for confirmation before bulk changes. Production needs the DBA role, the typed database name and, by policy,
+>   a backup first. Searched, filtered and edited values never reach logs, the audit trail or the history.
+> - Planned: Phase 14 Schema Comparison, 15 Database Object Manager, 16 security, performance and complete
+>   application testing.
 
 ## Quick start
 
@@ -103,3 +111,4 @@ A Windows Forms desktop application (C#, .NET Framework 4.8) for developers and 
 - [Phase 10 delivery notes: Data Import](docs/Phase-10-Data-Import-Delivery.md)
 - [Phase 11 delivery notes: Data Export](docs/Phase-11-Data-Export-Delivery.md)
 - [Phase 12 delivery notes: SQL Query Editor](docs/Phase-12-Query-Editor-Delivery.md)
+- [Phase 13 delivery notes: Database Explorer](docs/Phase-13-Database-Explorer-Delivery.md)

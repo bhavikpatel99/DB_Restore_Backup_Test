@@ -15,6 +15,9 @@ namespace DatabaseBackupRestoreTool.UI.Navigation
         /// <summary>Shows the module's page; returns false when the current page refused to be left.</summary>
         bool NavigateTo(AppModule module);
 
+        /// <summary>Shows the module's page and hands it <paramref name="request"/> (when the page accepts requests).</summary>
+        bool NavigateTo(AppModule module, ModuleRequest request);
+
         /// <summary>Re-runs <see cref="IModulePage.OnNavigatedTo"/> on the current page.</summary>
         void RefreshCurrent();
     }

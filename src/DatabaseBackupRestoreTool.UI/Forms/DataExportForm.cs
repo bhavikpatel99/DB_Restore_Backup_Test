@@ -32,7 +32,7 @@ namespace DatabaseBackupRestoreTool.UI.Forms
     /// what to export (data, structure or both) and the folder; check the plan, export, and review or save the report.
     /// Filter values stay in this window: they are sent to SQL Server as parameters and never logged.
     /// </summary>
-    public partial class DataExportForm : Form, IModulePage, IApplicationCloseGuard
+    public partial class DataExportForm : Form, IModulePage, IApplicationCloseGuard, IModuleRequestTarget
     {
         private const int PreviewRows = 100;
         private const int MaxCellText = 500;
@@ -101,6 +101,10 @@ namespace DatabaseBackupRestoreTool.UI.Forms
 
         // ------------------------------------------------------------------ IModulePage / close guard
 
+        // Set by a request from another page; applied once the databases and tables are loaded.
+        private string _requestedDatabase;
+        private string _requestedTable;
+
         public void OnNavigatedTo()
         {
             if (_isRunning)
@@ -111,12 +115,108 @@ namespace DatabaseBackupRestoreTool.UI.Forms
             string fingerprint = CurrentFingerprint();
             if (fingerprint == null)
             {
+                _requestedDatabase = _requestedTable = null;
                 ShowNotConnected();
             }
             else if (_target == null || fingerprint != _loadedFingerprint)
             {
                 LoadTarget(true);
             }
+            else if (_requestedDatabase != null)
+            {
+                ApplyRequest();
+            }
+        }
+
+        /// <summary>Another page (the Database Explorer) asks to export a table: it is ticked and selected, nothing is written.</summary>
+        public void Accept(ModuleRequest request)
+        {
+            var table = request as OpenTableRequest;
+            if (table == null)
+            {
+                return;
+            }
+
+            if (_isRunning)
+            {
+                _status.SetStatus("An export is running; tick " + table.FullName + " when it has finished.", BadgeKind.Warning);
+                return;
+            }
+
+            _requestedDatabase = table.DatabaseName;
+            _requestedTable = table.FullName;
+        }
+
+        private void ApplyRequest()
+        {
+            string database = _requestedDatabase;
+            _requestedDatabase = null;
+            ExportDatabaseItem item = cboDatabase.Items.Cast<ExportDatabaseItem>().FirstOrDefault(d => string.Equals(d.Name, database, StringComparison.OrdinalIgnoreCase));
+            if (item == null)
+            {
+                _requestedTable = null;
+                _status.SetStatus("Data cannot be exported from " + database + " here (system database, the tool's database, or not available).", BadgeKind.Warning);
+                return;
+            }
+
+            if (SelectedDatabase() == item && _tables.Count > 0)
+            {
+                ApplyRequestedTable();
+            }
+            else if (SelectedDatabase() == item)
+            {
+                LoadTables(true);
+            }
+            else
+            {
+                cboDatabase.SelectedItem = item;
+            }
+        }
+
+        /// <summary>Ticks and selects the requested table (clearing the list filters so it is visible).</summary>
+        private void ApplyRequestedTable()
+        {
+            string name = _requestedTable;
+            _requestedTable = null;
+            if (name == null)
+            {
+                return;
+            }
+
+            ImportTableItem table = _tables.FirstOrDefault(t => string.Equals(t.FullName, name, StringComparison.OrdinalIgnoreCase));
+            if (table == null)
+            {
+                _status.SetStatus(name + " was not found in " + (SelectedDatabase() == null ? "the database" : SelectedDatabase().Name) + ".", BadgeKind.Warning);
+                return;
+            }
+
+            _suppressEvents = true;
+            try
+            {
+                txtSearch.Text = string.Empty;
+                if (cboSchema.Items.Contains(AllSchemas))
+                {
+                    cboSchema.SelectedItem = AllSchemas;
+                }
+            }
+            finally
+            {
+                _suppressEvents = false;
+            }
+
+            _checked.Add(table.FullName);
+            InvalidatePlan();
+            FillTableList();
+            for (int i = 0; i < clbTables.Items.Count; i++)
+            {
+                if (((ComboItem<ImportTableItem>)clbTables.Items[i]).Value.FullName == table.FullName)
+                {
+                    clbTables.SelectedIndex = i;
+                    break;
+                }
+            }
+
+            _status.SetStatus(table.FullName + " is ticked. Choose the columns, filters and file options, then export.");
         }
 
         public bool CanNavigateAway()
@@ -313,7 +413,8 @@ namespace DatabaseBackupRestoreTool.UI.Forms
         {
             _target = target;
             _loadedFingerprint = CurrentFingerprint();
-            string previous = SelectedDatabase() == null ? target.ConnectedDatabase : SelectedDatabase().Name;
+            string previous = _requestedDatabase ?? (SelectedDatabase() == null ? target.ConnectedDatabase : SelectedDatabase().Name);
+            _requestedDatabase = null;
             _suppressEvents = true;
             try
             {
@@ -440,6 +541,7 @@ namespace DatabaseBackupRestoreTool.UI.Forms
 
                 FillTableList();
                 _status.SetStatus(_tables.Count == 0 ? database.Name + " has no user tables." : _tables.Count + " table(s) in " + database.Name + ". Tick the tables to export.");
+                ApplyRequestedTable();
             }
             catch (OperationCanceledException)
             {

@@ -125,7 +125,13 @@ namespace DatabaseBackupRestoreTool.Business.Models
         Query,
 
         /// <summary>A custom query that can change a production database (follows the script-execution policy).</summary>
-        QueryChange
+        QueryChange,
+
+        /// <summary>Viewing or exporting table rows of a production database in the Database Explorer (DBA role; no policy switch).</summary>
+        TableData,
+
+        /// <summary>Saving row edits to a table of a production database (follows the script-execution policy).</summary>
+        TableDataChange
     }
 
     /// <summary>Keys of the security policy in dbo.AppSetting.</summary>

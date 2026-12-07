@@ -66,6 +66,10 @@
     <Compile Update="Forms\ExecutionReportForm.cs" SubType="Form" />
     <Compile Update="Forms\ExecutionReportForm.Designer.cs" DependentUpon="ExecutionReportForm.cs" />
     <Compile Update="Forms\ModulePlaceholderForm.Designer.cs" DependentUpon="ModulePlaceholderForm.cs" />
+    <Compile Update="Forms\DatabaseExplorerForm.cs" SubType="Form" />
+    <Compile Update="Forms\DatabaseExplorerForm.Designer.cs" DependentUpon="DatabaseExplorerForm.cs" />
+    <Compile Update="Forms\TableSaveConfirmDialog.cs" SubType="Form" />
+    <Compile Update="Forms\TableSaveConfirmDialog.Designer.cs" DependentUpon="TableSaveConfirmDialog.cs" />
     <Compile Update="Controls\*.cs" SubType="Component" />
     <Compile Update="Controls\NativeMethods.cs" SubType="Code" />
     <Compile Update="Controls\SqlRtfRenderer.cs" SubType="Code" />

@@ -30,7 +30,7 @@ namespace DatabaseBackupRestoreTool.UI.Forms
     /// CSV, JSON, XML or SQL INSERT file and preview its first 100 records, map file columns to table columns, validate
     /// every row (nothing is changed), confirm, import in batches inside transactions, and review or export the report.
     /// </summary>
-    public partial class DataImportForm : Form, IModulePage, IApplicationCloseGuard
+    public partial class DataImportForm : Form, IModulePage, IApplicationCloseGuard, IModuleRequestTarget
     {
         private const string NotMapped = "(not imported)";
         private const string EmptyNull = "NULL";
@@ -96,6 +96,10 @@ namespace DatabaseBackupRestoreTool.UI.Forms
             };
         }
 
+        // Set by a request from another page; applied once the databases and tables are loaded.
+        private string _requestedDatabase;
+        private string _requestedTable;
+
         // ------------------------------------------------------------------ IModulePage / close guard
 
         public void OnNavigatedTo()
@@ -108,11 +112,57 @@ namespace DatabaseBackupRestoreTool.UI.Forms
             string fingerprint = CurrentFingerprint();
             if (fingerprint == null)
             {
+                _requestedDatabase = _requestedTable = null;
                 ShowNotConnected();
             }
             else if (_target == null || fingerprint != _loadedFingerprint)
             {
                 LoadTarget(true);
+            }
+            else if (_requestedDatabase != null)
+            {
+                ApplyRequest();
+            }
+        }
+
+        /// <summary>Another page (the Database Explorer) asks to import into a table: it is selected, nothing more.</summary>
+        public void Accept(ModuleRequest request)
+        {
+            var table = request as OpenTableRequest;
+            if (table == null)
+            {
+                return;
+            }
+
+            if (_isRunning)
+            {
+                _status.SetStatus("An import is running; choose " + table.FullName + " when it has finished.", BadgeKind.Warning);
+                return;
+            }
+
+            _requestedDatabase = table.DatabaseName;
+            _requestedTable = table.FullName;
+        }
+
+        private void ApplyRequest()
+        {
+            string database = _requestedDatabase;
+            _requestedDatabase = null;
+            ImportDatabaseItem item = cboDatabase.Items.Cast<ImportDatabaseItem>().FirstOrDefault(d => string.Equals(d.Name, database, StringComparison.OrdinalIgnoreCase));
+            if (item == null)
+            {
+                _requestedTable = null;
+                _status.SetStatus("Data cannot be imported into " + database + " (system database, the tool's database, or not available).", BadgeKind.Warning);
+                return;
+            }
+
+            if (SelectedDatabase() == item)
+            {
+                LoadTables(true);
+            }
+            else
+            {
+                cboDatabase.SelectedItem = item;
             }
         }
 
@@ -314,7 +364,8 @@ namespace DatabaseBackupRestoreTool.UI.Forms
         {
             _target = target;
             _loadedFingerprint = CurrentFingerprint();
-            string previous = SelectedDatabase() == null ? target.ConnectedDatabase : SelectedDatabase().Name;
+            string previous = _requestedDatabase ?? (SelectedDatabase() == null ? target.ConnectedDatabase : SelectedDatabase().Name);
+            _requestedDatabase = null;
             _suppressEvents = true;
             try
             {
@@ -406,7 +457,8 @@ namespace DatabaseBackupRestoreTool.UI.Forms
                     return;
                 }
 
-                string previous = _table == null ? null : _table.Table.FullName;
+                string previous = _requestedTable ?? (_table == null ? null : _table.Table.FullName);
+                _requestedTable = null;
                 _suppressEvents = true;
                 try
                 {

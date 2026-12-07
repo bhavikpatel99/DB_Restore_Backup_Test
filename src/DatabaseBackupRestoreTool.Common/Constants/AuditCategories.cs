@@ -16,6 +16,7 @@ namespace DatabaseBackupRestoreTool.Common.Constants
         public const string DataImport = "DataImport";
         public const string DataExport = "DataExport";
         public const string Query = "Query";
+        public const string DatabaseExplorer = "DatabaseExplorer";
     }
 
     /// <summary>Outcome values used for audit-log entries.</summary>

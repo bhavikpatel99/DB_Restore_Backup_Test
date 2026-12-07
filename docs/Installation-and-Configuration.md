@@ -274,6 +274,20 @@ written to the log file. **Copy Details** copies the masked details (no password
   encrypted with DPAPI for the current Windows user, with passwords and secrets masked. **Clear My History** deletes them.
 - Timeout (default 60 s) and the maximum rows kept per result set (default 50,000) are per-user settings on the page.
 
+### Database Explorer
+- The explorer uses the login of the active connection. To see objects, definitions and dependencies the login needs
+  `VIEW DEFINITION`; to view rows, `SELECT`; to edit rows, `INSERT`, `UPDATE` and `DELETE` on the table. No objects are
+  created in the target databases, and no database script is needed for this phase (schema version 12).
+- Viewers browse the structure; Developers view and edit rows of non-production databases. Production rows need the DBA
+  or Administrator role to be viewed; saving changes also needs the policy *Allow script execution on production*, the
+  database name typed, and, when the policy says so, a verified backup first. System databases and the tool's own
+  database show their structure only.
+- Data is read one page at a time (100 to 5,000 rows). Values over 4,000 characters are cut on the server and cannot be
+  edited in the grid. Tables without a primary or unique key are read-only in the grid.
+- Each save is recorded in `dbo.DataOperation` (`OperationType = 'TableEdit'`) with counts and column names only.
+  Searched, filtered and edited values are never stored there, nor in the log files or the audit log (category
+  `DatabaseExplorer`). Exported rows are files that contain the data itself.
+
 ### GitHub access
 - Public repositories work without a token (GitHub allows 60 anonymous requests per hour).
 - Private repositories need a personal access token:

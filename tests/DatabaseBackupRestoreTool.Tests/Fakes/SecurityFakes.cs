@@ -55,7 +55,7 @@ namespace DatabaseBackupRestoreTool.Tests.Fakes
                 return Task.FromResult(Deny("Production " + operation + " on " + databaseName + " needs the DBA role."));
             }
 
-            bool allowed = operation == ProductionOperation.ScriptExecution || operation == ProductionOperation.DataImport || operation == ProductionOperation.QueryChange ? CurrentPolicy.AllowProductionScriptExecution
+            bool allowed = operation == ProductionOperation.ScriptExecution || operation == ProductionOperation.DataImport || operation == ProductionOperation.QueryChange || operation == ProductionOperation.TableDataChange ? CurrentPolicy.AllowProductionScriptExecution
                 : operation == ProductionOperation.ReplaceDatabase ? CurrentPolicy.AllowRestoreOverProduction
                 : operation == ProductionOperation.Testing ? CurrentPolicy.AllowProductionTesting
                 : true;

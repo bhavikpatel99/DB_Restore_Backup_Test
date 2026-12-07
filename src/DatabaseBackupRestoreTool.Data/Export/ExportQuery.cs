@@ -165,6 +165,39 @@ namespace DatabaseBackupRestoreTool.Data.Export
             sql.Append(" WHERE ").Append(string.Join(query.MatchAll ? " AND " : " OR ", parts));
         }
 
+        /// <summary>
+        /// The conditions joined with AND (or OR) inside parentheses, values added to <paramref name="parameters"/>;
+        /// null when there are no conditions. Used by the Database Explorer to combine filters with its search.
+        /// </summary>
+        public static string BuildPredicate(IReadOnlyList<ExportCondition> conditions, bool matchAll, IList<SqlParameter> parameters)
+        {
+            Guard.NotNull(parameters, nameof(parameters));
+            if (conditions == null || conditions.Count == 0)
+            {
+                return null;
+            }
+
+            return "(" + string.Join(matchAll ? " AND " : " OR ", conditions.Select(c => Condition(c, parameters))) + ")";
+        }
+
+        /// <summary>
+        /// A parameter typed like the column for a value written to it or compared with it (xml included); returns the
+        /// parameter name. Throws for types that take no value (text, ntext, image, sql_variant, CLR types).
+        /// </summary>
+        public static string ValueParameter(TableColumnInfo column, object value, IList<SqlParameter> parameters)
+        {
+            Guard.NotNull(column, nameof(column));
+            Guard.NotNull(parameters, nameof(parameters));
+            if (column.TypeName == "xml")
+            {
+                var parameter = new SqlParameter(NextName(parameters), SqlDbType.Xml) { Value = value ?? DBNull.Value };
+                parameters.Add(parameter);
+                return parameter.ParameterName;
+            }
+
+            return Typed(column, value, parameters);
+        }
+
         private static string Condition(ExportCondition condition, IList<SqlParameter> parameters)
         {
             TableColumnInfo column = condition.Column;

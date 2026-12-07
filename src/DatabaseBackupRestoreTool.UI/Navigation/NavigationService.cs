@@ -34,6 +34,11 @@ namespace DatabaseBackupRestoreTool.UI.Navigation
 
         public bool NavigateTo(AppModule module)
         {
+            return NavigateTo(module, null);
+        }
+
+        public bool NavigateTo(AppModule module, ModuleRequest request)
+        {
             if (_host == null)
             {
                 throw new InvalidOperationException("AttachHost must be called before navigating.");
@@ -41,6 +46,7 @@ namespace DatabaseBackupRestoreTool.UI.Navigation
 
             if (Current == module)
             {
+                Deliver(_pages[module], request);
                 RefreshCurrent();
                 return true;
             }
@@ -78,6 +84,7 @@ namespace DatabaseBackupRestoreTool.UI.Navigation
 
             Current = module;
             _logger.Debug("Navigated to {Module}", module);
+            Deliver(page, request);
 
             var modulePage = page as IModulePage;
             if (modulePage != null)
@@ -105,6 +112,23 @@ namespace DatabaseBackupRestoreTool.UI.Navigation
                     modulePage.OnNavigatedTo();
                 }
             }
+        }
+
+        private void Deliver(Form page, ModuleRequest request)
+        {
+            var target = page as IModuleRequestTarget;
+            if (request == null)
+            {
+                return;
+            }
+
+            if (target == null)
+            {
+                _logger.Warning("The page {Page} does not accept a {Request}", page.GetType().Name, request.GetType().Name);
+                return;
+            }
+
+            target.Accept(request);
         }
 
         private Form GetOrCreatePage(AppModule module)

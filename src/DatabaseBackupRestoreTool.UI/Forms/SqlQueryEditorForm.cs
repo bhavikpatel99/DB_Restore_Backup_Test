@@ -30,7 +30,7 @@ namespace DatabaseBackupRestoreTool.UI.Forms
     /// the user's confirmation where one is needed. Results appear in a grid per result set; messages show errors with
     /// their editor line. Nothing runs automatically: opening a file or a history entry only loads its text.
     /// </summary>
-    public partial class SqlQueryEditorForm : Form, IModulePage, IApplicationCloseGuard
+    public partial class SqlQueryEditorForm : Form, IModulePage, IApplicationCloseGuard, IModuleRequestTarget
     {
         private const string Title = "SQL Query Editor";
         private const int MaxFileBytes = 20 * 1024 * 1024;
@@ -130,6 +130,50 @@ namespace DatabaseBackupRestoreTool.UI.Forms
             }
 
             Current?.Editor.Focus();
+        }
+
+        /// <summary>Opens a script from another page (the Database Explorer) in a new tab. It is never run automatically.</summary>
+        public void Accept(ModuleRequest request)
+        {
+            var query = request as OpenQueryRequest;
+            if (query != null)
+            {
+                OpenScript(query);
+            }
+        }
+
+        private async void OpenScript(OpenQueryRequest request)
+        {
+            try
+            {
+                EditorTab tab = NewTab(request.Script, null);
+                if (!string.IsNullOrEmpty(request.DatabaseName) && !string.Equals(tab.Query.DatabaseName, request.DatabaseName, StringComparison.OrdinalIgnoreCase))
+                {
+                    OperationResult result = await _queries.ChangeDatabaseAsync(tab.Query, request.DatabaseName, CancellationToken.None);
+                    if (IsDisposed)
+                    {
+                        return;
+                    }
+
+                    if (!result.Succeeded)
+                    {
+                        _dialogs.ShowWarning(Title, result.Message);
+                    }
+                    else
+                    {
+                        ApplyDefaultReadOnly(tab);
+                        tab.Editor.Catalog = null;
+                        LoadCatalog(tab, false);
+                    }
+                }
+
+                ShowTarget();
+                SetExecStatus("Script opened from the Database Explorer in " + tab.Query.DatabaseName + ". It has not been run: review it, then press Execute.", AppTheme.TextSecondary);
+            }
+            catch (Exception ex)
+            {
+                HandleUnexpected("Opening the script", ex);
+            }
         }
 
         public bool CanNavigateAway()

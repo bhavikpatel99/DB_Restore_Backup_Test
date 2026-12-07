@@ -42,6 +42,15 @@ namespace DatabaseBackupRestoreTool.Common.Security
         /// <summary>Running custom queries in the SQL Query Editor (production databases need the DBA role).</summary>
         RunQueries,
 
+        /// <summary>Browsing the structure of databases in the Database Explorer (catalog only, no table data).</summary>
+        BrowseDatabases,
+
+        /// <summary>Viewing, searching and exporting table rows in the Database Explorer (production databases need the DBA role).</summary>
+        ViewTableData,
+
+        /// <summary>Inserting, changing and deleting table rows in the Database Explorer (production: script-execution policy).</summary>
+        EditTableData,
+
         /// <summary>Restoring backups.</summary>
         RestoreDatabase,
 
@@ -75,6 +84,9 @@ namespace DatabaseBackupRestoreTool.Common.Security
             { AppPermission.ImportData, AppRole.Developer },
             { AppPermission.ExportData, AppRole.Developer },
             { AppPermission.RunQueries, AppRole.Developer },
+            { AppPermission.BrowseDatabases, AppRole.Viewer },
+            { AppPermission.ViewTableData, AppRole.Developer },
+            { AppPermission.EditTableData, AppRole.Developer },
             { AppPermission.RestoreDatabase, AppRole.Dba },
             { AppPermission.ProductionOperations, AppRole.Dba },
             { AppPermission.ViewAuditLog, AppRole.Dba },
@@ -131,6 +143,12 @@ namespace DatabaseBackupRestoreTool.Common.Security
                     return "export table data to files";
                 case AppPermission.RunQueries:
                     return "run custom SQL queries";
+                case AppPermission.BrowseDatabases:
+                    return "browse database structures";
+                case AppPermission.ViewTableData:
+                    return "view table data";
+                case AppPermission.EditTableData:
+                    return "change table data";
                 case AppPermission.RestoreDatabase:
                     return "restore databases";
                 case AppPermission.ProductionOperations:
