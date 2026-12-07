@@ -142,6 +142,7 @@ namespace DatabaseBackupRestoreTool.Business.Services
                 {
                     case ProductionOperation.ScriptExecution:
                     case ProductionOperation.DataImport:
+                    case ProductionOperation.QueryChange:
                         allowed = policy.AllowProductionScriptExecution;
                         break;
                     case ProductionOperation.ReplaceDatabase:
@@ -339,6 +340,10 @@ namespace DatabaseBackupRestoreTool.Business.Services
                     return "a data import";
                 case ProductionOperation.DataExport:
                     return "a data export";
+                case ProductionOperation.Query:
+                    return "a custom query";
+                case ProductionOperation.QueryChange:
+                    return "a custom query that can change data or objects";
                 default:
                     return "testing";
             }

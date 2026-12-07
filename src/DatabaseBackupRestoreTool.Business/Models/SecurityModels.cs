@@ -119,7 +119,13 @@ namespace DatabaseBackupRestoreTool.Business.Models
         DataImport,
 
         /// <summary>Exporting data from a production database (DBA role; no policy switch, nothing is changed).</summary>
-        DataExport
+        DataExport,
+
+        /// <summary>A read-only custom query on a production database (DBA role; no policy switch).</summary>
+        Query,
+
+        /// <summary>A custom query that can change a production database (follows the script-execution policy).</summary>
+        QueryChange
     }
 
     /// <summary>Keys of the security policy in dbo.AppSetting.</summary>

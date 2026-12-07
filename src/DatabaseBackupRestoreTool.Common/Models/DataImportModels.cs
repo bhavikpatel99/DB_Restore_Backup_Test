@@ -469,6 +469,9 @@ namespace DatabaseBackupRestoreTool.Common.Models
 
         public long? RowsReturned { get; set; }
 
+        /// <summary>Rows changed by a custom query (INSERT, UPDATE, DELETE and MERGE together). Schema version 12.</summary>
+        public long? RowsAffected { get; set; }
+
         public int? ErrorNumber { get; set; }
 
         public string ErrorMessage { get; set; }

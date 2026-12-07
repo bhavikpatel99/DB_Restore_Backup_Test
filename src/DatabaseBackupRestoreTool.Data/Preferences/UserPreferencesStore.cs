@@ -18,6 +18,15 @@ namespace DatabaseBackupRestoreTool.Data.Preferences
         public Dictionary<string, string> BackupFolders { get; set; } = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
         public bool VerifyBackups { get; set; } = true;
+
+        /// <summary>Query editor: command timeout in seconds (0 = no timeout).</summary>
+        public int QueryTimeoutSeconds { get; set; } = 60;
+
+        /// <summary>Query editor: rows kept per result set.</summary>
+        public int QueryMaxRows { get; set; } = 50000;
+
+        /// <summary>Query editor: read-only mode for non-production databases (production always starts read-only).</summary>
+        public bool QueryReadOnly { get; set; }
     }
 
     public interface IUserPreferencesStore

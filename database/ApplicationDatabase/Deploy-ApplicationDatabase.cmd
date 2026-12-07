@@ -25,6 +25,7 @@ sqlcmd -S "%SERVER%" -E -b -I -d master -i "%HERE%008_Phase9_Reporting.sql" || g
 sqlcmd -S "%SERVER%" -E -b -I -d master -i "%HERE%009_Phase10_Security.sql" || goto :failed
 sqlcmd -S "%SERVER%" -E -b -I -d master -i "%HERE%010_Phase10_DataOperations.sql" || goto :failed
 sqlcmd -S "%SERVER%" -E -b -I -d master -i "%HERE%011_Phase11_DataExport.sql" || goto :failed
+sqlcmd -S "%SERVER%" -E -b -I -d master -i "%HERE%012_Phase12_QueryEditor.sql" || goto :failed
 
 echo.
 echo Application database deployed successfully.

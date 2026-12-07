@@ -5,6 +5,7 @@ using DatabaseBackupRestoreTool.Data.GitHub;
 using DatabaseBackupRestoreTool.Data.Import;
 using DatabaseBackupRestoreTool.Data.LocalScripts;
 using DatabaseBackupRestoreTool.Data.Preferences;
+using DatabaseBackupRestoreTool.Data.QueryHistory;
 using DatabaseBackupRestoreTool.Data.Repositories;
 using DatabaseBackupRestoreTool.Data.Schema;
 using DatabaseBackupRestoreTool.Data.SqlServer;
@@ -43,6 +44,10 @@ namespace DatabaseBackupRestoreTool.Data.DependencyInjection
             services.AddSingleton<IExportWriterFactory, ExportWriterFactory>();
             services.AddSingleton<IImportFileReaderFactory, ImportFileReaderFactory>();
             services.AddSingleton<ISqlTableImporter, SqlTableImporter>();
+            services.AddSingleton<ISqlQueryAnalyzer, SqlQueryAnalyzer>();
+            services.AddSingleton<ISqlQuerySessionFactory, SqlQuerySessionFactory>();
+            services.AddSingleton<ISqlCatalogReader, SqlCatalogReader>();
+            services.AddSingleton<ILocalQueryHistoryStore, LocalQueryHistoryStore>();
             return services;
         }
     }

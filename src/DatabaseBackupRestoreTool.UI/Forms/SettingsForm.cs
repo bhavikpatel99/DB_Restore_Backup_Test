@@ -214,7 +214,7 @@ namespace DatabaseBackupRestoreTool.UI.Forms
                      {
                          AuditCategories.Security, AuditCategories.Application, AuditCategories.Connection, AuditCategories.Repository,
                          AuditCategories.Scripts, AuditCategories.Execution, AuditCategories.Backup, AuditCategories.Restore,
-                         AuditCategories.Testing, AuditCategories.Report, AuditCategories.DataImport, AuditCategories.DataExport
+                         AuditCategories.Testing, AuditCategories.Report, AuditCategories.DataImport, AuditCategories.DataExport, AuditCategories.Query
                      })
             {
                 cboAuditCategory.Items.Add(new ComboItem<string>(category, category));

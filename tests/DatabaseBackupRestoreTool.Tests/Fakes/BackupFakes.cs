@@ -191,6 +191,9 @@ namespace DatabaseBackupRestoreTool.Tests.Fakes
             {
                 BackupBeforeExecution = Current.BackupBeforeExecution,
                 VerifyBackups = Current.VerifyBackups,
+                QueryTimeoutSeconds = Current.QueryTimeoutSeconds,
+                QueryMaxRows = Current.QueryMaxRows,
+                QueryReadOnly = Current.QueryReadOnly,
                 BackupFolders = new Dictionary<string, string>(Current.BackupFolders, StringComparer.OrdinalIgnoreCase)
             };
         }

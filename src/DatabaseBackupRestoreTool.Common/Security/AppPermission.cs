@@ -39,6 +39,9 @@ namespace DatabaseBackupRestoreTool.Common.Security
         /// <summary>Exporting table data and structure to files (production databases need the DBA role).</summary>
         ExportData,
 
+        /// <summary>Running custom queries in the SQL Query Editor (production databases need the DBA role).</summary>
+        RunQueries,
+
         /// <summary>Restoring backups.</summary>
         RestoreDatabase,
 
@@ -71,6 +74,7 @@ namespace DatabaseBackupRestoreTool.Common.Security
             { AppPermission.CreateBackup, AppRole.Developer },
             { AppPermission.ImportData, AppRole.Developer },
             { AppPermission.ExportData, AppRole.Developer },
+            { AppPermission.RunQueries, AppRole.Developer },
             { AppPermission.RestoreDatabase, AppRole.Dba },
             { AppPermission.ProductionOperations, AppRole.Dba },
             { AppPermission.ViewAuditLog, AppRole.Dba },
@@ -125,6 +129,8 @@ namespace DatabaseBackupRestoreTool.Common.Security
                     return "import data into tables";
                 case AppPermission.ExportData:
                     return "export table data to files";
+                case AppPermission.RunQueries:
+                    return "run custom SQL queries";
                 case AppPermission.RestoreDatabase:
                     return "restore databases";
                 case AppPermission.ProductionOperations:

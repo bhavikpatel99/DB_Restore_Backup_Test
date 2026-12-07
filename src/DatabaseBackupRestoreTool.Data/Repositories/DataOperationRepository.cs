@@ -92,6 +92,7 @@ namespace DatabaseBackupRestoreTool.Data.Repositories
                 command.AddInput("@CompletedUtc", SqlDbType.DateTime2, record.CompletedUtc ?? DateTime.UtcNow);
                 command.AddInput("@FileSha256", SqlDbType.Char, string.IsNullOrEmpty(record.FileSha256) ? null : record.FileSha256.ToLowerInvariant(), 64);
                 command.AddInput("@FileSizeBytes", SqlDbType.BigInt, record.FileSizeBytes);
+                command.AddInput("@RowsAffected", SqlDbType.BigInt, record.RowsAffected);
                 await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
             }
         }
@@ -246,8 +247,22 @@ namespace DatabaseBackupRestoreTool.Data.Repositories
                 AppVersion = reader.GetNullableString("AppVersion"),
                 StartedUtc = reader.GetDateTime(reader.GetOrdinal("StartedUtc")),
                 CompletedUtc = reader.GetNullableDateTime("CompletedUtc"),
-                DurationMs = GetNullableInt64(reader, "DurationMs")
+                DurationMs = GetNullableInt64(reader, "DurationMs"),
+                RowsAffected = HasColumn(reader, "RowsAffected") ? GetNullableInt64(reader, "RowsAffected") : null
             };
+        }
+
+        private static bool HasColumn(SqlDataReader reader, string column)
+        {
+            for (int i = 0; i < reader.FieldCount; i++)
+            {
+                if (string.Equals(reader.GetName(i), column, StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         private static long? GetNullableInt64(SqlDataReader reader, string column)
